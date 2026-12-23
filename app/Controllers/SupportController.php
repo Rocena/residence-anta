@@ -29,7 +29,7 @@ final class SupportController
             Audit::log('ticket.create', 'ticket', $id);
             return $id;
         });
-        foreach (Db::col("SELECT id FROM users WHERE role='admin' AND is_active=1") as $admin) Notify::user($admin, 'Nouveau ticket de support : %s', [$subject], "/support/$id", true);
+        foreach (Db::col("SELECT id FROM users WHERE role='admin' AND is_active=1") as $admin) Notify::user($admin, 'Nouveau message au support : %s', [$subject], "/support/$id", true);
         redirect("/support/$id", t('Votre message est envoyé. Vous serez prévenu dès qu’une réponse arrive.'));
     }
     private static function find(int $id): array
@@ -58,7 +58,7 @@ final class SupportController
             Db::update('tickets', $id, ['status' => $status, 'updated_at' => now()] + ($mine || $internal || $k['assignee_id'] ? [] : ['assignee_id' => Auth::id()]));
         });
         if (!$internal) {
-            if ($mine) { foreach ($k['assignee_id'] ? [$k['assignee_id']] : Db::col("SELECT id FROM users WHERE role='admin' AND is_active=1") as $a) Notify::user($a, 'Réponse au ticket : %s', [$k['subject']], "/support/$id"); }
+            if ($mine) { foreach ($k['assignee_id'] ? [$k['assignee_id']] : Db::col("SELECT id FROM users WHERE role='admin' AND is_active=1") as $a) Notify::user($a, 'Nouvelle réponse : %s', [$k['subject']], "/support/$id"); }
             else Notify::user($k['user_id'], 'Le support vous a répondu : %s', [$k['subject']], "/support/$id", true);
         }
         redirect("/support/$id", $internal ? t('Note interne ajoutée.') : t('Message envoyé.'));
@@ -68,8 +68,8 @@ final class SupportController
         $k = self::find($id);
         Db::update('tickets', $id, ['status' => 'closed', 'updated_at' => now()]);
         Audit::log('ticket.close', 'ticket', $id);
-        if ($k['user_id'] !== Auth::id()) Notify::user($k['user_id'], 'Ticket réglé : %s', [$k['subject']], "/support/$id");
-        redirect("/support/$id", t('Le ticket est marqué comme réglé. Répondez si le problème revient.'));
+        if ($k['user_id'] !== Auth::id()) Notify::user($k['user_id'], 'Problème réglé : %s', [$k['subject']], "/support/$id");
+        redirect("/support/$id", t('C’est noté comme réglé. Répondez si le problème revient.'));
     }
     public static function manage(int $id): void
     {

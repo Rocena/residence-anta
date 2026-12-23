@@ -239,6 +239,41 @@ ok($t->code === 200 && $t->body === $png && str_contains(strtolower($t->head), '
 ok(!preg_match('#[/\\\\<]#', (string) val('SELECT original_name FROM files WHERE id=?', [$f])), 'nom de fichier nettoyé');
 same(404, (new Visiteur('locataire13'))->get("/fichiers/$f")->code, 'photo fermée à un autre locataire');
 
+// 6 bis. Messages vocaux : un vrai son, réservé aux personnes concernées, lu par morceaux.
+$webm = "\x1A\x45\xDF\xA3\x9F\x42\x86\x81\x01\x42\xF7\x81\x01\x42\xF2\x81\x04\x42\xF3\x81\x08\x42\x82\x84webm\x42\x87\x81\x04\x42\x85\x81\x02";
+$files = (int) val('SELECT COUNT(*) FROM files');
+$tmp .= '-voix';
+$speak = static function (string $content, array $more = []) use ($t, $tmp, $lease): Visiteur {
+    file_put_contents($tmp, $content);
+    return $t->post('/espace/demandes', ['lease_id' => $lease, 'category' => 'power', 'voice' => new CURLFile($tmp, 'audio/webm', 'message-vocal.webm')] + $more);
+};
+file_put_contents("$tmp.png", $png);
+ok($speak('<html><script>1</script>')->refused() && $speak($png)->refused(), 'voix : faux son refusé');
+ok($speak('MZ', ['file' => new CURLFile("$tmp.png", 'image/png', 'a.png')])->refused(), 'voix : photo jointe à un faux son refusée aussi');
+same($files, (int) val('SELECT COUNT(*) FROM files'), 'voix : rien de conservé après un refus');
+ok($send($webm, 'photo.webm', 'video/webm')->refused(), 'voix : un son n’est pas accepté à la place d’une photo');
+ok($speak($webm)->done(), 'voix : demande sans texte acceptée');
+$f = (int) val('SELECT MAX(id) FROM files');
+same(['audio/webm', 'Électricité'], [val('SELECT mime FROM files WHERE id=?', [$f]), val('SELECT title FROM requests ORDER BY id DESC LIMIT 1')], 'voix : type du son et titre tiré de la catégorie');
+ok(str_contains($admin->get('/demandes/' . val('SELECT MAX(id) FROM requests'))->body, "<audio class=\"voice-play\""), 'voix : l’équipe peut écouter');
+ok($admin->get("/fichiers/$f")->body === $webm && str_contains($admin->head, 'Accept-Ranges: bytes'), 'voix : son envoyé en entier');
+same(404, (new Visiteur('locataire13'))->get("/fichiers/$f")->code, 'voix : fermée à un autre locataire');
+ok($t->post('/espace/demandes', ['lease_id' => $lease, 'category' => 'water'])->refused(), 'demande vide refusée');
+foreach ([$tmp, "$tmp.png"] as $x) if (is_file($x)) unlink($x);
+
+// 6 ter. Confort de lecture et numéro sans indicatif.
+ok($t->post('/affichage/texte', ['size' => 'huge'])->done() && str_contains($t->get('/espace')->body, 'data-text="huge"'), 'grand texte enregistré dans le compte');
+ok($t->post('/affichage/texte', ['size' => '"><b>'])->refused(), 'taille de texte inconnue refusée');
+$phone = (string) val("SELECT phone FROM users WHERE phone LIKE '+221%' OR phone LIKE '+228%' ORDER BY id LIMIT 1");
+if ($phone === '') { $phone = '+221771112233'; run("UPDATE users SET phone='+221771112233' WHERE email='locataire1@demo.test'"); }
+run('DELETE FROM attempts');
+$p1 = new Visiteur(); $p1->get('/connexion');
+ok($p1->post('/connexion', ['identifier' => substr($phone, 4), 'password' => MDP])->done(), 'connexion avec le numéro habituel');
+run("UPDATE users SET phone=? WHERE email='locataire13@demo.test'", ['+223' . substr($phone, 4)]);
+$p2 = new Visiteur(); $p2->get('/connexion');
+ok($p2->post('/connexion', ['identifier' => substr($phone, 4), 'password' => MDP])->refused(), 'même numéro dans deux pays : l’indicatif est demandé');
+ok($p2->post('/connexion', ['identifier' => $phone, 'password' => MDP])->done(), 'même numéro dans deux pays : connexion avec l’indicatif');
+
 // 7. Textes et exports piégés.
 $evil = '"><img src=x onerror=alert(1)>';
 ok($t->post('/espace/demandes', ['lease_id' => $lease, 'category' => 'water', 'title' => $evil, 'body' => "$evil\n[x](javascript:alert(1))"])->done(), 'demande piégée enregistrée');

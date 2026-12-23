@@ -2,6 +2,23 @@
 // Nouveautés, la plus récente en premier. Ajoutez une entrée à chaque mise à jour : chacun la verra une fois.
 // roles : staff, tenant ou un rôle précis.
 return [
+    ['version' => '2.4', 'date' => '2026-12-23', 'items' => [
+        ['roles' => ['staff', 'tenant'], 'link' => '/compte',
+            'fr' => ['Un nouveau logo, une connexion plus simple', 'Deux champs et un bouton. Le bouton Aa, en haut, règle la lecture à voix haute, la taille du texte et la langue.'],
+            'en' => ['A new logo, a simpler sign-in', 'Two fields and one button. The Aa button at the top sets reading aloud, text size and language.']],
+        ['roles' => ['staff', 'tenant'], 'link' => '/compte',
+            'fr' => ['Écouter la page', 'Le bouton Écouter lit la page à voix haute. Il est en haut de l’écran et dans les fenêtres.'],
+            'en' => ['Listen to the page', 'The Listen button reads the page aloud. It is at the top of the screen and in the windows.']],
+        ['roles' => ['staff', 'tenant'], 'link' => '/compte#affichage',
+            'fr' => ['Texte plus grand', 'Touchez votre initiale en haut, puis choisissez Normal, Grand ou Très grand.'],
+            'en' => ['Larger text', 'Tap your initial at the top, then choose Normal, Large or Very large.']],
+        ['roles' => ['tenant'], 'link' => '/espace/demandes',
+            'fr' => ['Parler au lieu d’écrire', 'Pour signaler un problème, choisissez une image, puis envoyez une photo ou votre voix.'],
+            'en' => ['Speak instead of writing', 'To report a problem, choose a picture, then send a photo or your voice.']],
+        ['roles' => ['staff'], 'link' => '/demandes',
+            'fr' => ['Messages vocaux dans les demandes', 'Les locataires peuvent vous parler. Vous écoutez et répondez au même endroit.'],
+            'en' => ['Voice messages in requests', 'Tenants can speak to you. You listen and answer in the same place.']],
+    ]],
     ['version' => '2.3', 'date' => '2026-12-23', 'items' => [
         ['roles' => ['staff', 'tenant'], 'link' => '/compte',
             'fr' => ['Les moments importants par e-mail', 'Paiement, demande, document, versement : vous recevez aussi un e-mail. Vous pouvez l’arrêter dans Mon compte.'],

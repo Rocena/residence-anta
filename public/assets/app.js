@@ -73,7 +73,12 @@ const askFirst = (() => {
       scrollTo(0, samePage ? y : 0);
       setup();
     };
-    if (document.startViewTransition && !calm.matches) await document.startViewTransition(swap).updateCallbackDone; else swap();
+    if (document.startViewTransition && !calm.matches) {
+      document.documentElement.classList.toggle('in-place', samePage);
+      const vt = document.startViewTransition(swap);
+      vt.finished.catch(() => {}).finally(() => document.documentElement.classList.remove('in-place'));
+      await vt.updateCallbackDone;
+    } else swap();
     if (!samePage) $('#main').focus({ preventScroll: true });
   };
 
@@ -177,6 +182,7 @@ const askFirst = (() => {
   });
   if (!window.PublicKeyCredential) {
     document.querySelectorAll('form[data-passkey] button').forEach((b) => { b.disabled = true; });
+    document.querySelectorAll('[data-passkey-only]').forEach((b) => { b.hidden = true; });
     document.querySelectorAll('[data-passkey-unsupported]').forEach((p) => { p.hidden = false; });
   }
 
@@ -187,6 +193,11 @@ const askFirst = (() => {
     const box = $('.form-error', form);
     if (box) box.hidden = true;
   });
+  // L'état « à corriger » est dit aux lecteurs d'écran au moment où il se voit, pas avant.
+  for (const type of ['focusout', 'change', 'input', 'invalid']) document.addEventListener(type, (e) => {
+    const el = e.target;
+    if (el.matches?.('input, select, textarea')) setTimeout(() => el.setAttribute('aria-invalid', String(el.matches(':user-invalid'))));
+  }, true);
   addEventListener('popstate', () => location.reload());
 
   // ── Recherche ────────────────────────────────────────────────────────
@@ -238,7 +249,150 @@ const askFirst = (() => {
     if (e.target.closest('[data-stay]')) { await fetch('/notifications', { method: 'HEAD' }); $('#idle').close(); seen = Date.now(); }
   });
 
+  // ── Écouter : la voix de l'appareil lit la page, ou la fenêtre ouverte, et montre où elle en est ──
+  const voice = window.speechSynthesis;
+  const en = document.documentElement.lang === 'en';
+  let reading = null;
+  const hush = () => {
+    if (!reading) return;
+    const { button, block } = reading;
+    reading = null;
+    voice.cancel();
+    block?.classList.remove('speaking');
+    button.setAttribute('aria-pressed', 'false');
+    $('span', button).textContent = button.dataset.off;
+  };
+  // Le texte visible, bloc par bloc. Les montants sont écrits comme on les dit.
+  const blocks = (root) => {
+    const found = new Map();
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const el = walk.currentNode.parentElement, text = walk.currentNode.data.trim();
+      if (!text || el.closest('[aria-hidden=true], .sr, .optional, select, textarea, script, [data-listen], progress, .chart, .legal-links') || !el.checkVisibility?.({ visibilityProperty: true })) continue;
+      const block = el.closest('h1, h2, h3, p, li, dt, dd, th, td, label, legend, summary, button, a, div, section') || el;
+      found.set(block, [...(found.get(block) || []), text]);
+    }
+    return [...found].map(([el, parts]) => [el, parts.join(' ').replace(/(\d)[\u00a0\u202f](?=\d{3})/g, '$1').replace(/FCFA/g, en ? 'C F A francs' : 'francs CFA').replace(/GHS/g, 'cedis').replace(/\s*·\s*/g, ', ')]);
+  };
+  const read = (button) => {
+    const list = blocks(button.closest('dialog') || $('main') || document.body);
+    const me = reading = { button, block: null };
+    button.setAttribute('aria-pressed', 'true');
+    $('span', button).textContent = button.dataset.on;
+    const next = () => {
+      if (reading !== me) return;
+      me.block?.classList.remove('speaking');
+      const item = list.shift();
+      if (!item) { hush(); return; }
+      me.block = item[0];
+      const u = me.words = new SpeechSynthesisUtterance(item[1]); // gardé en mémoire : sinon Chrome peut oublier la suite
+      u.lang = en ? 'en-GB' : 'fr-FR';
+      u.rate = .92;
+      const v = voice.getVoices().find((x) => x.lang.toLowerCase().startsWith(en ? 'en' : 'fr') && x.localService);
+      if (v) u.voice = v;
+      u.onstart = () => { if (reading === me) { me.block.classList.add('speaking'); me.block.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); } };
+      u.onend = next;
+      u.onerror = (e) => { if (reading === me) { hush(); if (!/interrupted|canceled/.test(e.error)) toast(en ? 'This device has no reading voice for this language.' : 'Cet appareil n’a pas de voix pour lire le français.', 'error'); } };
+      voice.speak(u);
+    };
+    next();
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-listen]');
+    if (b && voice) { const same = reading?.button === b; hush(); if (!same) read(b); b.closest('[popover]')?.hidePopover(); }
+  });
+  document.addEventListener('close', hush, true);
+  addEventListener('pagehide', hush);
+
+  // ── Installer l'application : proposé seulement quand l'appareil le permet ──
+  let installer = null;
+  const showInstall = () => document.querySelectorAll('[data-install]').forEach((b) => { b.hidden = !installer; });
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installer = e; showInstall(); });
+  addEventListener('appinstalled', () => { installer = null; showInstall(); });
+  document.addEventListener('click', async (e) => {
+    if (!e.target.closest('[data-install]') || !installer) return;
+    installer.prompt();
+    await installer.userChoice;
+    installer = null; showInstall();
+  });
+
+  // ── Photo : un grand bouton et un aperçu à la place du champ du navigateur ──
+  const icons = { camera: '<svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M4.5 7.500H8L9.500 5h5L16 7.500h3.500a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V8.500a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.500"/></svg>' };
+  const shot = (input) => {
+    input.dataset.ready = '1';
+    input.tabIndex = -1;
+    const box = document.createElement('div'), b = document.createElement('button'), text = document.createElement('span'), name = document.createElement('span');
+    box.className = 'shot'; b.type = 'button'; b.className = 'btn'; b.innerHTML = icons.camera;
+    text.textContent = input.dataset.shot; name.className = 'shot-name'; name.setAttribute('role', 'status');
+    b.append(text); box.append(name, b); input.before(box);
+    const hint = input.getAttribute('aria-describedby');
+    if (hint) b.setAttribute('aria-describedby', hint);
+    b.addEventListener('click', () => input.click());
+    const show = () => {
+      const f = input.files[0], old = $('img', box);
+      if (old) { URL.revokeObjectURL(old.src); old.remove(); }
+      box.classList.toggle('has-file', !!f);
+      name.textContent = f ? f.name : '';
+      text.textContent = f ? input.dataset.change : input.dataset.shot;
+      if (f?.type.startsWith('image/')) { const i = document.createElement('img'); i.alt = ''; i.src = URL.createObjectURL(f); box.prepend(i); }
+    };
+    input.addEventListener('change', show);
+    input.form?.addEventListener('reset', () => setTimeout(show));
+  };
+
+  // ── Message vocal : deux minutes au maximum, réécoutable avant l'envoi ──
+  const recorder = (box) => {
+    box.dataset.ready = '1';
+    if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia || !window.DataTransfer) return;
+    const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find((x) => MediaRecorder.isTypeSupported(x));
+    if (!type) return;
+    box.hidden = false;
+    const b = $('[data-record]', box), text = $('span', b), start = text.textContent, player = $('audio', box), ready = $('.voice-done', box), input = $('input[type=file]', box), hint = $('.hint', box);
+    let rec = null, clock = 0;
+    const clean = () => { if (player.src) URL.revokeObjectURL(player.src); player.removeAttribute('src'); input.value = ''; ready.hidden = true; b.hidden = false; };
+    b.addEventListener('click', async () => {
+      if (rec) { rec.stop(); return; }
+      hush();
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { hint.textContent = box.dataset.denied; return; }
+      const parts = [], began = Date.now();
+      rec = new MediaRecorder(stream, { mimeType: type, audioBitsPerSecond: 32000 });
+      rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+      rec.onstop = () => {
+        clearInterval(clock);
+        stream.getTracks().forEach((x) => x.stop());
+        rec = null; b.classList.remove('is-on'); text.textContent = start;
+        if (!box.isConnected || !parts.length) return;
+        const mime = type.split(';')[0], f = new File(parts, 'message-vocal.' + { 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg' }[mime], { type: mime }), dt = new DataTransfer();
+        dt.items.add(f); input.files = dt.files;
+        player.src = URL.createObjectURL(f); ready.hidden = false; b.hidden = true;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      const tick = () => {
+        const s = Math.floor((Date.now() - began) / 1000);
+        text.textContent = `${box.dataset.stop} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+        if (rec && (s >= 120 || !box.isConnected)) rec.stop();
+      };
+      rec.start(); b.classList.add('is-on'); tick(); clock = setInterval(tick, 500);
+    });
+    $('[data-erase]', box).addEventListener('click', () => { clean(); b.focus(); });
+    // Envoyer pendant l'enregistrement : on l'arrête d'abord, pour ne rien perdre.
+    box.closest('form').addEventListener('submit', (e) => {
+      if (!rec) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      const form = e.target, by = e.submitter;
+      rec.addEventListener('stop', () => setTimeout(() => form.requestSubmit(by)), { once: true });
+      rec.stop();
+    }, true);
+    box.closest('dialog')?.addEventListener('close', () => rec?.stop());
+  };
+
   const setup = () => {
+    document.querySelectorAll(':is(input, select, textarea):required:not([aria-invalid])').forEach((i) => i.setAttribute('aria-invalid', 'false'));
+    if (voice) document.querySelectorAll('[data-listen]').forEach((b) => { b.hidden = false; });
+    showInstall();
+    document.querySelectorAll('input[data-shot]:not([data-ready])').forEach(shot);
+    document.querySelectorAll('[data-voice]:not([data-ready])').forEach(recorder);
     document.querySelectorAll('input[data-reveal]:not([data-ready])').forEach((i) => {
       i.dataset.ready = '1';
       const b = document.createElement('button');

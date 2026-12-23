@@ -1,4 +1,4 @@
-<?= heading(t('Écrire au support'), t('Pour un souci avec l’application. Pour un problème dans le logement, utilisez plutôt les demandes.'), '', ['/support', t('Mes tickets')]) ?>
+<?= heading(t('Écrire au support'), t('Pour un souci avec l’application. Pour un problème dans le logement, utilisez plutôt les demandes.'), '', ['/support', t('Mes messages')]) ?>
 <form method="post" action="/support" data-ajax enctype="multipart/form-data" class="narrow stack"><?= csrf() ?><input type="hidden" name="page" value="<?= e($from) ?>">
 <section class="card"><div class="fields"><?= field(t('Sujet'), 'subject', '', ['required' => true, 'hint' => t('En quelques mots. Par exemple : la quittance ne s’ouvre pas.'), 'attrs' => ['data-suggest' => '/aide/chercher', 'autocomplete' => 'off']]) ?>
 <div class="suggest" data-suggestions hidden aria-live="polite"><p><strong><?= t('Ces articles peuvent répondre tout de suite :') ?></strong></p><ul class="rows flat"></ul></div>

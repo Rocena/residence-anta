@@ -34,6 +34,7 @@ $elsewhere = (bool) array_filter(array_merge(...array_values($rest) ?: [[]]), st
 <?= partial('layout/head', compact('title')) ?>
 <body class="app" data-idle="<?= Auth::IDLE ?>">
 <a class="skip" href="#main"><?= t('Aller au contenu') ?></a>
+<?php $initial = e(mb_strtoupper(mb_substr($me['name'], 0, 1))); ?>
 <aside class="side">
   <a class="side-brand" href="/" aria-label="<?= t('ANTA immo, accueil') ?>"><?= wordmark() ?></a>
   <nav aria-label="<?= t('Menu principal') ?>"><?php foreach ($groups as $name => $items): if (!$items) continue; ?><div><?php if ($name): ?><h2><?= e($name) ?></h2><?php endif ?><?php foreach ($items as $i) echo $link($i); ?></div><?php endforeach ?></nav>
@@ -41,10 +42,14 @@ $elsewhere = (bool) array_filter(array_merge(...array_values($rest) ?: [[]]), st
 <header class="top">
   <a class="top-brand" href="/" aria-label="<?= t('ANTA immo, accueil') ?>"><?= logo_mark() ?></a>
   <?php if (!$tenant): ?><button type="button" class="search-btn" command="show-modal" commandfor="finder"><?= icon('search') ?><span><?= t('Chercher un locataire, un logement…') ?></span></button><?php else: ?><span class="grow"></span><?php endif ?>
+  <?= listen() ?>
   <a class="icon-btn" href="/notifications" aria-label="<?= $unread ? e(t('Notifications, %d non lues', $unread)) : t('Notifications') ?>"><?= icon('bell') ?><?php if ($unread): ?><b class="count"><?= min($unread, 99) ?></b><?php endif ?></a>
-  <button type="button" class="me" popovertarget="me-menu" aria-label="<?= t('Mon compte') ?>"><span><?= e(mb_strtoupper(mb_substr($me['name'], 0, 1))) ?></span></button>
-  <div id="me-menu" popover class="menu"><p><strong><?= e($me['name']) ?></strong><br><?= e(label('role', $me['role'])) ?></p><a href="/compte"><?= icon('team') . t('Mon compte') ?></a><a href="/aide"><?= icon('help') . t('Aide et support') ?></a><a href="/aide#legal"><?= icon('document') . t('Informations juridiques') ?></a><?= partial('layout/theme') ?><form method="post" action="/deconnexion" data-ajax="full" data-confirm="<?= e(t('Se déconnecter maintenant ?')) ?>"><?= csrf() ?><button><?= icon('out') . t('Se déconnecter') ?></button></form></div>
+  <button type="button" class="me" popovertarget="me-menu" aria-label="<?= t('Mon compte') ?>"><span class="avatar" aria-hidden="true"><?= $initial ?></span><span class="me-name" aria-hidden="true"><strong><?= e(explode(' ', $me['name'])[0]) ?></strong><small><?= e(label('role', $me['role'])) ?></small></span><?= icon('right') ?></button>
 </header>
+<div id="me-menu" popover class="menu"><header><span class="avatar" aria-hidden="true"><?= $initial ?></span><p><strong><?= e($me['name']) ?></strong><small><?= e(label('role', $me['role'])) ?></small></p><button type="button" class="icon-btn" popovertarget="me-menu" popovertargetaction="hide" aria-label="<?= t('Fermer') ?>"><?= icon('close') ?></button></header>
+  <?= partial('layout/text-size') ?><?= partial('layout/theme') ?>
+  <nav aria-label="<?= t('Mon compte') ?>"><a href="/compte"><?= icon('team') . t('Mon compte') ?></a><a href="/aide"><?= icon('help') . t('Aide et support') ?></a><button type="button" data-install hidden><?= icon('phone') . t('Installer sur cet appareil') ?></button><a href="/aide#legal"><?= icon('document') . t('Informations juridiques') ?></a>
+  <form method="post" action="/deconnexion" data-ajax="full" data-confirm="<?= e(t('Se déconnecter maintenant ?')) ?>"><?= csrf() ?><button class="leave"><?= icon('out') . t('Se déconnecter') ?></button></form></nav></div>
 <main id="main" tabindex="-1"><?= $content ?></main>
 
 <nav class="bar" aria-label="<?= t('Raccourcis') ?>"><?php foreach ($bar as $i) echo $link($i); ?><button type="button" command="show-modal" commandfor="more"<?= $elsewhere ? ' aria-current="true"' : '' ?>><?= icon('more') ?><span><?= t('Plus') ?></span></button></nav>

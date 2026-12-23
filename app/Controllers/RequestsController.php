@@ -20,17 +20,29 @@ final class RequestsController
     /** Création commune à l'équipe et aux locataires. */
     public static function add(int $propertyId, ?int $unitId, ?int $tenantId): int
     {
-        $title = need('title', t('Sujet'), 150);
-        $body = need('body', t('Explication'), 5000);
-        $data = ['property_id' => $propertyId, 'unit_id' => $unitId, 'tenant_id' => $tenantId, 'category' => pick('category', array_keys(labels('category'))),
+        $category = pick('category', array_keys(labels('category')));
+        // Sans sujet écrit, la catégorie choisie en image sert de titre.
+        $title = input('title', 150) ?: label('category', $category);
+        $data = ['property_id' => $propertyId, 'unit_id' => $unitId, 'tenant_id' => $tenantId, 'category' => $category,
             'title' => $title, 'is_urgent' => (int) (input('is_urgent') === '1'), 'created_by' => Auth::id()];
-        $id = Db::tx(static function () use ($data, $body, $propertyId, $tenantId): int {
+        $id = Db::tx(static function () use ($data, $propertyId, $tenantId): int {
             $id = Db::insert('requests', $data);
-            Db::insert('comments', ['request_id' => $id, 'user_id' => Auth::id(), 'body' => $body, 'file_id' => Files::store('file', 'request', $propertyId, $tenantId, true)]);
+            self::say($id, $propertyId, $tenantId);
             return $id;
         });
         Notify::staff($propertyId, 'requests.edit', $data['is_urgent'] ? 'Demande urgente : %s' : 'Nouvelle demande : %s', [$title], "/demandes/$id", (bool) $data['is_urgent']);
         return $id;
+    }
+    /** Ajoute un message : un texte, une photo ou la voix. Un seul des trois suffit. */
+    public static function say(int $id, int $propertyId, ?int $tenantId, bool $internal = false): void
+    {
+        $body = input('body', 5000);
+        $photo = Files::store('file', 'request', $propertyId, $tenantId, !$internal);
+        try { $voice = Files::store('voice', 'request', $propertyId, $tenantId, !$internal, true); }
+        catch (Throwable $e) { Files::remove($photo); throw $e; } // rien ne reste d'un envoi refusé
+        $files = array_values(array_filter([$photo, $voice]));
+        if ($body === '' && !$files) throw new UserError(t('Écrivez un message, prenez une photo ou enregistrez votre voix.'));
+        foreach ($files ?: [null] as $i => $file) Db::insert('comments', ['request_id' => $id, 'user_id' => Auth::id(), 'body' => $i ? '' : $body, 'is_internal' => (int) $internal, 'file_id' => $file]);
     }
     private static function find(int $id): array
     {
@@ -41,7 +53,7 @@ final class RequestsController
     }
     public static function thread(string $column, int $id, bool $internal = true): array
     {
-        return Db::all("SELECT c.*, u.name AS author, u.role, f.original_name FROM comments c JOIN users u ON u.id=c.user_id LEFT JOIN files f ON f.id=c.file_id WHERE c.$column=?" . ($internal ? '' : ' AND c.is_internal=0') . ' ORDER BY c.id', [$id]);
+        return Db::all("SELECT c.*, u.name AS author, u.role, f.original_name, f.mime FROM comments c JOIN users u ON u.id=c.user_id LEFT JOIN files f ON f.id=c.file_id WHERE c.$column=?" . ($internal ? '' : ' AND c.is_internal=0') . ' ORDER BY c.id', [$id]);
     }
     public static function show(int $id): void
     {
@@ -63,7 +75,7 @@ final class RequestsController
     {
         $q = self::find($id);
         $internal = input('is_internal') === '1' || !$q['tenant_id'];
-        Db::insert('comments', ['request_id' => $id, 'user_id' => Auth::id(), 'body' => need('body', t('Message'), 5000), 'is_internal' => (int) $internal, 'file_id' => Files::store('file', 'request', $q['property_id'], $q['tenant_id'], !$internal)]);
+        self::say($id, $q['property_id'], $q['tenant_id'], $internal);
         Db::update('requests', $id, ['updated_at' => now(), 'status' => $q['status'] === 'new' ? 'in_progress' : $q['status']]);
         if (!$internal) Notify::user($q['tenant_user'], 'Réponse à votre demande : %s', [$q['title']], "/espace/demandes/$id", true);
         redirect("/demandes/$id", $internal ? t('Note ajoutée. Le locataire ne la voit pas.') : t('Réponse envoyée.'));

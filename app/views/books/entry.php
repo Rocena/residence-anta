@@ -7,7 +7,7 @@ $source = ['p' => t('Loyer confirmé'), 'x' => t('Dépense payée'), 'e' => $r['
 $acc = ['' => t('Aucun')] + array_column($accounts, 'name', 'id');
 ?>
 <?= heading($r['label'], $source . ' · ' . fdate($r['on_date']), '', ['/comptabilite/journal', t('Journal')]) ?>
-<div class="split"><section class="card"><p class="big-amount <?= $in ? 'is-in' : 'is-out' ?>"><?= ($in ? '+' : '−') . money((int) $r['amount'], $r['country']) ?><small><?= $in ? t('Recette') : t('Dépense') ?></small></p>
+<div class="split"><section class="card"><p class="entry-amount <?= $in ? 'is-in' : 'is-out' ?>"><?= ($in ? '+' : '−') . money((int) $r['amount'], $r['country']) ?><small><?= $in ? t('Recette') : t('Dépense') ?></small></p>
 <dl class="lines"><div><dt><?= t('Catégorie') ?></dt><dd><?= e(label('ledger', $r['category'])) ?> <small><?= e(t('compte %s, indicatif', Ledger::code($r['category'], $r['direction']))) ?></small></dd></div><div><dt><?= t('Bien') ?></dt><dd><?= e($r['property'] ?? t('Hors bien')) ?></dd></div><div><dt><?= t('Compte') ?></dt><dd><?= e($r['account'] ?? t('Aucun')) ?></dd></div>
 <?php if ($r['party']): ?><div><dt><?= t('Tiers') ?></dt><dd><?= e($r['party']) ?></dd></div><?php endif ?><?php if ($r['reference']): ?><div><dt><?= t('Référence') ?></dt><dd><?= e($r['reference']) ?></dd></div><?php endif ?>
 <?php if ($twin): ?><div><dt><?= $in ? t('Venu de') : t('Envoyé vers') ?></dt><dd><?= e($twin['account'] ?? '') ?></dd></div><?php endif ?>

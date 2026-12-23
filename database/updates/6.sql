@@ -1,0 +1,2 @@
+-- ANTA immo 2.4 : taille du texte choisie par chacun.
+-- colonne: users.text_size VARCHAR(6) NOT NULL DEFAULT 'normal'

@@ -28,6 +28,7 @@ return [
     ['POST', '/connexion/cle', 'SessionController::passkey', 'public'],
     ['POST', '/deconnexion', 'SessionController::logout', 'auth'],
     ['POST', '/affichage', 'ThemeController::set', 'public'],
+    ['POST', '/affichage/texte', 'ThemeController::text', 'public'],
     ['GET',  '/mot-de-passe-oublie', 'SessionController::forgotForm', 'public'],
     ['POST', '/mot-de-passe-oublie', 'SessionController::forgot', 'public'],
     ['GET',  '/acces/{token}', 'SessionController::accessForm', 'public'],

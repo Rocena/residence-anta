@@ -11,7 +11,7 @@ final class SessionController
 
     public static function login(): void
     {
-        $id = need('identifier', t('E-mail ou téléphone'));
+        $id = need('identifier', t('Téléphone ou e-mail'));
         $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
         // Le téléphone se compare sans espaces ni tirets.
         $login = str_contains($id, '@') ? mb_strtolower($id) : preg_replace(['/[^\d+]/', '/^00/'], ['', '+'], $id);
@@ -19,7 +19,7 @@ final class SessionController
         if (Auth::tooMany("login:$login:$ip", 6) || Auth::tooMany("login:$login", 40) || Auth::tooMany("ip:$ip", 60)) {
             throw new UserError(t('Trop d’essais. Attendez 15 minutes puis recommencez.'));
         }
-        $user = Db::one('SELECT * FROM users WHERE is_active=1 AND (email=? OR phone=?)', [$login, $login]);
+        $user = self::find($login);
         if (!Auth::verify($password, $user['password_hash'] ?? null)) {
             foreach (["login:$login:$ip", "login:$login", "ip:$ip"] as $k) Auth::hit($k);
             throw new UserError(t('L’identifiant ou le mot de passe ne correspond pas. Vérifiez-les, ou demandez un nouveau mot de passe.'));
@@ -32,6 +32,15 @@ final class SessionController
         self::enter($user);
     }
 
+    /** Retrouve le compte. Un numéro écrit sans indicatif est essayé pour chaque pays ; s'il correspond à deux comptes, il faut l'indicatif. */
+    private static function find(string $login): ?array
+    {
+        $try = [$login];
+        if (preg_match('/^\d{7,10}$/', $login)) foreach (Countries::codes() as $k) $try[] = Countries::get($k)['dial'] . ($k === 'GH' ? ltrim($login, '0') : $login);
+        $in = implode(',', array_fill(0, count($try), '?'));
+        $rows = Db::all("SELECT * FROM users WHERE is_active=1 AND (email=? OR phone IN ($in)) LIMIT 2", [$login, ...$try]);
+        return count($rows) === 1 ? $rows[0] : null;
+    }
     private static function enter(array $user): never
     {
         unset($_SESSION['second'], $_SESSION['mailcode'], $_SESSION['webauthn']);

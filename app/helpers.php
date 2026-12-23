@@ -195,6 +195,13 @@ function next_number(string $counter): int
     return (int) Db::pdo()->lastInsertId();
 }
 
+/** Taille du texte : normal, large ou huge. Même règle que le thème : le compte d'abord, sinon l'appareil. */
+function text_size(): string
+{
+    $s = Auth::user()['text_size'] ?? 'normal';
+    if ($s === 'normal') $s = $_COOKIE['text'] ?? 'normal';
+    return in_array($s, ['normal', 'large', 'huge'], true) ? $s : 'normal';
+}
 /** Thème d'affichage : auto (celui de l'appareil), light ou dark. */
 function theme(): string
 {

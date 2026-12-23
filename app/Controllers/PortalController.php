@@ -79,7 +79,7 @@ final class PortalController
     public static function reply(int $id): void
     {
         $q = self::myRequest($id);
-        Db::insert('comments', ['request_id' => $id, 'user_id' => Auth::id(), 'body' => need('body', t('Message'), 5000), 'file_id' => Files::store('file', 'request', $q['property_id'], $q['tenant_id'], true)]);
+        RequestsController::say($id, $q['property_id'], $q['tenant_id']);
         // Répondre à une demande résolue la rouvre.
         Db::update('requests', $id, ['updated_at' => now(), 'status' => $q['status'] === 'resolved' ? 'in_progress' : $q['status']]);
         if ($q['assignee_id']) Notify::user($q['assignee_id'], 'Le locataire a répondu : %s', [$q['title']], "/demandes/$id");

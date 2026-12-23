@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 final class Updates
 {
-    public const SCHEMA = 5;
+    public const SCHEMA = 6;
 
     public static function run(): void
     {

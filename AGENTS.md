@@ -16,7 +16,7 @@ Application PHP 8.1+ sans dépendance, MySQL/MariaDB, JavaScript natif. Pas de C
 - La politique de sécurité interdit tout script ou style dans le HTML : ni `style=""`, ni `onclick=""`, ni `<script>` dans une page.
 - Tout formulaire contient `csrf()`.
 - Textes : le français dans `t('…')` sert de clé, l'anglais va dans `app/lang/en.php`. Phrases courtes, sans jargon.
-- Identité : la plaque émaillée. Un seul bleu, police Geist, états toujours écrits en toutes lettres (jamais la couleur seule). Pas de dégradé décoratif, ni halo, ni point lumineux.
+- Identité : la plaque émaillée et le logo « Le trait » (`LOGO_WORD`, `LOGO_SIGN` dans `app/ui.php`), en bleu ou en blanc seulement. Un seul bleu, police Geist, états toujours écrits en toutes lettres (jamais la couleur seule). Pas de dégradé décoratif, ni halo, ni point lumineux.
 - Zones tactiles de 44 px ou plus, mouvements courts, `prefers-reduced-motion` respecté.
 
 ## Avant de terminer
