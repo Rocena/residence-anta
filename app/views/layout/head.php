@@ -6,7 +6,7 @@ $size = text_size();
 <html lang="<?= locale() ?>"<?= $theme !== 'auto' ? ' data-theme="' . $theme . '"' : '' ?><?= $size !== 'normal' ? ' data-text="' . $size . '"' : '' ?>>
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <?php if ($size === 'normal'): // la taille réglée dans le téléphone s'applique, sauf si une taille est choisie ici : jamais les deux à la fois ?><meta name="text-scale" content="scale">
 <?php endif ?><title><?= e($title) ?> · ANTA immo</title>
 <?php if ($theme === 'auto'): ?><meta name="theme-color" content="#183a86" media="(prefers-color-scheme: light)">

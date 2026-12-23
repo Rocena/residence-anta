@@ -89,6 +89,9 @@ function icon(string $name): string
         'finger' => '<path d="M6 18.500c.7-1.900 1-4 1-6.500a5 5 0 0 1 10 0c0 2.600-.2 5-.9 7.500M12 12c0 3.500-.4 6.300-1.600 9M3.800 14.500c.2-.8.2-1.600.2-2.500a8 8 0 0 1 13.500-5.800M19.700 9.700c.2.8.3 1.500.3 2.300 0 1.500 0 3-.3 4.500"/>',
         'help' => '<circle cx="12" cy="12" r="8.500"/><path d="M9.700 9.700a2.400 2.400 0 1 1 3.500 2.200c-.8.4-1.200.9-1.200 1.800M12 16.300v.1"/>',
         'pen' => '<path d="m5 19 1-4L16 5l3 3L9 18zM13.500 7.500l3 3M4 21.500h16"/>',
+        'offline' => '<path d="M3.500 9.500a13 13 0 0 1 4-2.500M11 6.100a13 13 0 0 1 9.500 3.400M6.500 13a8.500 8.500 0 0 1 3.500-2M15 11.500a8.500 8.500 0 0 1 2.500 1.500M9.500 16.500a4 4 0 0 1 5 0M12 19.500v.01M4 4l16 16"/>',
+        'add-home' => '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.500v7M8.500 12h7"/>',
+        'dots' => '<circle cx="12" cy="5.500" r="1.200"/><circle cx="12" cy="12" r="1.200"/><circle cx="12" cy="18.500" r="1.200"/>',
         'more' => '<path d="M5 7h14M5 12h14M5 17h8"/>',
         'swap' => '<path d="M5 8.500h13M15 5l3.500 3.500L15 12M19 15.500H6M9 12l-3.500 3.500L9 19"/>',
         'phone' => '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.5h2"/>',
@@ -232,7 +235,7 @@ function opener(string $dialog, string $label, string $class = '', string $ico =
 }
 function dialog(string $id, string $title, string $body): string
 {
-    return '<dialog id="' . $id . '" aria-labelledby="' . $id . '-t" class="sheet"><header><h1 id="' . $id . '-t">' . e($title) . '</h1>' . listen('bare') . '<button type="button" class="icon-btn" autofocus command="close" commandfor="' . $id . '" aria-label="' . t('Fermer') . '">' . icon('close') . '</button></header><div class="sheet-body">' . $body . '</div></dialog>';
+    return '<dialog id="' . $id . '" aria-labelledby="' . $id . '-t" class="sheet"><header><h1 id="' . $id . '-t" tabindex="-1" autofocus>' . e($title) . '</h1>' . listen('bare') . '<button type="button" class="icon-btn" command="close" commandfor="' . $id . '" aria-label="' . t('Fermer') . '">' . icon('close') . '</button></header><div class="sheet-body">' . $body . '</div></dialog>';
 }
 function dialog_form(string $id, string $title, string $action, string $fields, string $submit, bool $files = false): string
 {
@@ -292,14 +295,16 @@ function whatsapp(?string $phone, string $text): string
 
 /**
  * Façade : chaque fenêtre est un logement, chaque ligne un étage.
- * L'état se lit par la couleur, le motif et le texte.
+ * L'état se lit par la couleur et le texte.
  */
 function facade(array $units, string $name): string
 {
     $floors = [];
     foreach ($units as $u) $floors[(int) $u['floor']][] = $u;
     krsort($floors);
-    $h = '<div class="facade"><div class="roof" aria-hidden="true"></div>';
+    // Autant de colonnes que l'étage le plus long : les fenêtres restent alignées.
+    $cols = max(array_map('count', $floors ?: [[]]));
+    $h = '<div class="facade"><div class="roof" aria-hidden="true"></div><div class="floors' . ($cols < 5 ? ' cols-' . $cols : '') . '">';
     foreach ($floors as $floor => $row) {
         $h .= '<div class="floor"><span class="floor-no">' . ($floor === 0 ? t('RDC') : e($floor)) . '</span><ul>';
         foreach ($row as $u) {
@@ -308,5 +313,5 @@ function facade(array $units, string $name): string
         }
         $h .= '</ul></div>';
     }
-    return '<figure class="facade-wrap" aria-label="' . e($name) . '">' . $h . '<div class="ground" aria-hidden="true"></div></div></figure>';
+    return '<figure class="facade-wrap" aria-label="' . e($name) . '">' . $h . '</div></div></figure>';
 }

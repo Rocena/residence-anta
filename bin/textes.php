@@ -10,7 +10,7 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/app
     $tokens = array_values(array_filter(token_get_all(file_get_contents($f->getPathname())), static fn($t) => !is_array($t) || $t[0] !== T_WHITESPACE));
     foreach ($tokens as $i => $tk) {
         $isT = is_array($tk) && $tk[0] === T_STRING && $tk[1] === 't' && ($tokens[$i + 1] ?? '') === '(';
-        $isNotify = is_array($tk) && $tk[1] === 'Notify' && in_array($tokens[$i + 2][1] ?? '', ['user', 'staff'], true);
+        $isNotify = is_array($tk) && $tk[1] === 'Notify' && in_array($tokens[$i + 2][1] ?? '', ['user', 'staff', 'nudge'], true);
         if (!$isT && !$isNotify) continue;
         // t('…') ou t($x ? '…' : '…') ; pour Notify, le message est le premier texte commençant par une majuscule.
         $depth = 0;

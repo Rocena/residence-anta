@@ -29,9 +29,7 @@ final class HelpController
 
     public static function welcome(): void
     {
-        $tour = Guide::tour();
-        $n = max(1, min(count($tour), (int) get_str('etape') ?: 1));
-        page('help/welcome', t('Bienvenue'), ['tour' => $tour, 'n' => $n], 'focus');
+        page('help/welcome', t('Bienvenue'), ['slides' => Guide::tour()], 'focus');
     }
     public static function welcomed(): void
     {

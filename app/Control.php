@@ -113,12 +113,6 @@ final class Control
     }
 
     // ── Chaque jour ────────────────────────────────────────────────────────
-    public static function daily(): void
-    {
-        self::recurring();
-        self::remindRemittance();
-        self::remindTenants();
-    }
     /** Crée les demandes de dépenses mensuelles du mois, au jour prévu. */
     public static function recurring(): void
     {
@@ -145,14 +139,18 @@ final class Control
             else Notify::staff((int) $p['id'], 'expenses.approve', 'Versement du 15 non fait : %s', [$p['name']], '/versements', true);
         }
     }
-    /** Relances automatiques aux locataires : 3 jours avant l'échéance, puis 3 et 10 jours après. */
+    /** Relances automatiques aux locataires : 3 jours avant l'échéance, puis 3 et 10 jours après.
+     *  Un jour sans visite ne fait perdre aucun rappel. Rien si un paiement déclaré attend d'être vérifié. */
     public static function remindTenants(): void
     {
         if (setting('auto_reminders') === '0') return;
         $today = date('Y-m-d');
-        $days = [date('Y-m-d', strtotime('+3 days')), date('Y-m-d', strtotime('-3 days')), date('Y-m-d', strtotime('-10 days'))];
-        $rows = Rent::query('r.due_date IN (?,?,?) AND ' . Rent::PAID . ' < r.amount AND (r.auto_reminded IS NULL OR r.auto_reminded < ?)', [...$days, $today], 'ORDER BY r.due_date', false);
+        $day = static fn(int $n): string => date('Y-m-d', strtotime("$n days"));
+        $since = static fn(int $n): string => "(r.auto_reminded IS NULL OR r.auto_reminded < DATE_ADD(r.due_date, INTERVAL $n DAY))";
+        $rows = Rent::query(Rent::PAID . ' < r.amount AND ((r.due_date > ? AND r.due_date <= ? AND ' . $since(-3) . ') OR (r.due_date > ? AND r.due_date <= ? AND ' . $since(3) . ') OR (r.due_date > ? AND r.due_date <= ? AND ' . $since(10) . '))',
+            [$today, $day(3), $day(-10), $day(-3), $day(-20), $day(-10)], 'ORDER BY r.due_date', false);
         foreach ($rows as $r) {
+            if ($r['pending']) continue;
             $before = $r['due_date'] > $today;
             if ($r['tenant_user']) Notify::user((int) $r['tenant_user'], $before ? 'Votre loyer arrive à échéance le %s.' : 'Rappel : un loyer est en retard.', $before ? [fdate($r['due_date'])] : [], '/espace/loyer');
             $locale = $r['tenant_user'] ? (string) Db::val('SELECT locale FROM users WHERE id=?', [$r['tenant_user']]) : Countries::get($r['country'])['locale'];
@@ -160,6 +158,44 @@ final class Control
                 ? t('Bonjour %s. Votre loyer de %s pour le logement %s est à régler avant le %s. Après paiement, déclarez-le depuis votre espace ANTA immo. Merci.', $r['tenant'], money($r['amount'] - (int) $r['paid'], $r['country']), $r['label'], fdate($r['due_date']))
                 : RentsController::reminderText([$r])));
             Db::update('rents', (int) $r['id'], ['auto_reminded' => $today]);
+        }
+    }
+    /** Ce qui attend depuis trop longtemps est rappelé aux bonnes personnes, sans répéter le même rappel chaque jour. */
+    public static function followUps(): void
+    {
+        if (setting('auto_followups') === '0') return;
+        $ago = static fn(int $n): string => date('Y-m-d H:i:s', time() - $n * 86400);
+        foreach (Db::all("SELECT DISTINCT p.id, p.name FROM payments y JOIN leases l ON l.id=y.lease_id JOIN units un ON un.id=l.unit_id JOIN properties p ON p.id=un.property_id WHERE y.status='pending' AND y.created_at < ?", [$ago(2)]) as $p)
+            Notify::nudge((int) $p['id'], 'rents.collect', 3, 'Paiement en attente depuis plus de 2 jours : %s', [$p['name']], '/loyers/a-verifier');
+        foreach (Db::all("SELECT id, property_id, title, is_urgent FROM requests WHERE status='new' AND created_at < IF(is_urgent=1, ?, ?)", [$ago(1), $ago(3)]) as $q)
+            Notify::nudge((int) $q['property_id'], 'requests.edit', $q['is_urgent'] ? 1 : 3, 'Demande toujours sans réponse : %s', [$q['title']], '/demandes/' . $q['id'], (bool) $q['is_urgent']);
+        foreach (Db::all("SELECT property_id, label FROM expenses WHERE status='pending' AND created_at < ?", [$ago(3)]) as $x)
+            Notify::nudge((int) $x['property_id'], 'expenses.approve', 7, 'Dépense toujours à approuver : %s', [$x['label']], '/depenses?etat=pending');
+        foreach (Db::all('SELECT l.id, l.end_date, un.property_id, t.name FROM leases l JOIN tenants t ON t.id=l.tenant_id JOIN units un ON un.id=l.unit_id WHERE l.left_on IS NULL AND l.end_date BETWEEN ? AND ?', [date('Y-m-d'), date('Y-m-d', strtotime('+60 days'))]) as $l)
+            Notify::nudge((int) $l['property_id'], 'tenants.edit', 90, 'Fin de bail bientôt : %s, le %s', [$l['name'], fdate($l['end_date'])], '/baux/' . $l['id'], true);
+    }
+    /** Le point de la semaine, par e-mail aux administrateurs, le lundi (ou au premier passage avant jeudi). */
+    public static function weekly(): void
+    {
+        $week = date('o-W');
+        if (setting('auto_weekly') === '0' || (int) date('N') > 3 || setting('last_weekly') === $week) return;
+        setting('last_weekly', $week);
+        $from = date('Y-m-d H:i:s', strtotime('-7 days'));
+        $in = [];
+        foreach (Db::all("SELECT p.country, SUM(y.amount) AS total FROM payments y JOIN leases l ON l.id=y.lease_id JOIN units un ON un.id=l.unit_id JOIN properties p ON p.id=un.property_id WHERE y.status='confirmed' AND y.reviewed_at >= ? GROUP BY p.country", [$from]) as $r) {
+            $k = Countries::get($r['country'])['symbol'];
+            $in[$k] = ['country' => $r['country'], 'total' => ($in[$k]['total'] ?? 0) + (int) $r['total']];
+        }
+        $late = count(array_unique(array_column(Rent::query('r.due_date < ? AND ' . Rent::PAID . ' < r.amount', [date('Y-m-d')], '', false), 'lease_id')));
+        $wait = (int) Db::val("SELECT COUNT(*) FROM payments WHERE status='pending'");
+        $open = (int) Db::val("SELECT COUNT(*) FROM requests WHERE status<>'resolved'");
+        foreach (Db::all("SELECT name, email, locale FROM users WHERE role='admin' AND is_active=1 AND mail_alerts=1 AND email IS NOT NULL AND email<>''") as $u) {
+            in_locale($u['locale'] ?: 'fr', static fn() => Notify::mail($u['email'], t('Votre semaine en bref'), t('Bonjour %s', explode(' ', $u['name'])[0]) . ",\n\n" . implode("\n", [
+                '- ' . t('Loyers reçus en 7 jours : %s', $in ? implode(' + ', array_map(static fn($x) => money($x['total'], $x['country']), $in)) : t('aucun')),
+                '- ' . t('Paiements à vérifier : %d', $wait),
+                '- ' . t('Locataires en retard : %d', $late),
+                '- ' . t('Demandes en cours : %d', $open),
+            ]) . "\n\n" . t('Pour voir le détail : %s', url('/aujourdhui')) . "\n\n" . t('Vous pouvez arrêter cet e-mail dans les Réglages.')));
         }
     }
 }

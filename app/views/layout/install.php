@@ -1,0 +1,5 @@
+<?php // Installer l'application, étape par étape. app.js montre la bonne liste selon l'appareil. ?>
+<p><?= t('ANTA immo s’ouvre alors d’un geste, en plein écran, sans passer par une boutique.') ?></p>
+<ol class="install-steps" data-device="ios" hidden><li><?= icon('share') ?><span><?= t('Touchez <b>Partager</b>. Vous ne le voyez pas ? Touchez d’abord les trois points.') ?></span></li><li><?= icon('add-home') ?><span><?= t('Descendez dans la liste, puis touchez <b>Sur l’écran d’accueil</b>.') ?></span></li><li><?= icon('check') ?><span><?= t('Touchez <b>Ajouter</b>, en haut.') ?></span></li></ol>
+<ol class="install-steps" data-device="android" hidden><li><?= icon('dots') ?><span><?= t('Touchez les <b>trois points</b>, en haut du navigateur.') ?></span></li><li><?= icon('add-home') ?><span><?= t('Touchez <b>Ajouter à l’écran d’accueil</b> ou <b>Installer</b>.') ?></span></li><li><?= icon('check') ?><span><?= t('Confirmez. L’icône ANTA apparaît avec vos applications.') ?></span></li></ol>
+<p class="muted"><?= t('La première fois, connectez-vous de nouveau dans l’application.') ?></p>

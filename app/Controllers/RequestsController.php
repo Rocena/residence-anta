@@ -30,6 +30,9 @@ final class RequestsController
             self::say($id, $propertyId, $tenantId);
             return $id;
         });
+        // Une seule personne suit ce bien, en plus des administrateurs : la demande lui revient d'office.
+        $team = array_filter(Access::staffOf($propertyId, 'requests.edit'), static fn($u) => $u['role'] !== 'admin');
+        if ($tenantId && count($team) === 1 && setting('auto_followups') !== '0') Db::update('requests', $id, ['assignee_id' => current($team)['id']]);
         Notify::staff($propertyId, 'requests.edit', $data['is_urgent'] ? 'Demande urgente : %s' : 'Nouvelle demande : %s', [$title], "/demandes/$id", (bool) $data['is_urgent']);
         return $id;
     }

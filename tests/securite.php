@@ -330,3 +330,13 @@ same(array_keys((require __DIR__ . '/../app/help/fr.php')['articles']), array_ke
 $v = new Visiteur();
 for ($i = 0; $i < 61; $i++) $v->get('/entree/' . str_repeat('c', 64));
 same(429, $v->code, 'liens d’entrée : essais limités');
+
+// Application installée : la page gardée hors connexion ne contient rien de personnel, et rien d'autre n'est gardé.
+$v = new Visiteur();
+$v->get('/hors-connexion');
+ok($v->code === 200 && str_contains($v->body, 'data-retry') && !str_contains($v->body, 'csrf') && !str_contains($v->body, 'class="app"'), 'page hors connexion publique et sans donnée');
+$sw = (string) file_get_contents(__DIR__ . '/../public/sw.js');
+ok(substr_count($sw, 'cache.put(') === 2 && str_contains($sw, "startsWith('/assets/')") && !preg_match('#fichiers|espace|loyers#', $sw), 'hors connexion : seuls l’habillage et la page sans réseau sont gardés');
+$m = json_decode((string) file_get_contents(__DIR__ . '/../public/assets/app.webmanifest'), true);
+$sizes = array_map(static fn($i) => (string) implode('x', array_slice(getimagesize(__DIR__ . '/../public/assets/' . strtok($i['src'], '?')), 0, 2)) === $i['sizes'], $m['icons']);
+ok($m['display'] === 'standalone' && $m['start_url'] === '/' && !in_array(false, $sizes, true), 'application installable : icônes présentes, à la bonne taille');

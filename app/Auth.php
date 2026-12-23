@@ -25,7 +25,8 @@ final class Auth
             $u = $fresh ? Db::one('SELECT * FROM users WHERE id=? AND is_active=1', [$s['uid']]) : null;
             if ($u && $u['session_version'] === $s['ver']) {
                 self::$user = $u;
-                $_SESSION['seen'] = time();
+                // L'écran qui se met à jour tout seul ne compte pas comme une activité.
+                if (!isset($_SERVER['HTTP_X_PASSIVE'])) $_SESSION['seen'] = time();
             } else {
                 self::forget();
                 $expired = !$fresh;
@@ -42,6 +43,13 @@ final class Auth
 
     public static function user(): ?array { return self::$user; }
     public static function id(): int { return (int) (self::$user['id'] ?? 0); }
+    /** Travail automatique : fait au nom de personne, pour que le visiteur reçoive aussi ses propres rappels. */
+    public static function system(callable $fn): void
+    {
+        $user = self::$user;
+        self::$user = null;
+        try { $fn(); } finally { self::$user = $user; }
+    }
     public static function isTenant(): bool { return (self::$user['role'] ?? '') === 'tenant'; }
 
     public static function login(array $user): void

@@ -14,6 +14,8 @@ final class PublicController
         if (!Auth::user()) $_SESSION['locale'] = $code;
         redirect(back('/'));
     }
+    /** Page gardée sur l'appareil par sw.js et montrée sans réseau. */
+    public static function offline(): void { page('public/offline', t('Pas de réseau'), [], 'offline'); }
     public static function legal(string $page): void
     {
         $doc = PlatformLegal::get($page) ?? abort(404);

@@ -47,17 +47,37 @@ final class Rent
             $period = date('Y-m-01', strtotime("$period +1 month"));
         }
     }
-    /** Travail quotidien : lancé à la première visite du jour ou par bin/cron.php. */
-    public static function daily(): void
+    /** Travail quotidien : lancé à la première visite du jour, même celle d'un locataire, ou par bin/cron.php.
+     *  $later : les rappels et les e-mails partent une fois la page envoyée, pour ne pas faire attendre. */
+    public static function daily(bool $later = false): void
     {
-        if (setting('last_daily') === date('Y-m-d')) return;
-        setting('last_daily', date('Y-m-d'));
-        foreach (Db::all('SELECT * FROM leases WHERE left_on IS NULL') as $lease) self::fill($lease);
-        Db::q('DELETE FROM attempts WHERE at < ?', [date('Y-m-d H:i:s', time() - 86400)]);
-        Db::q('DELETE FROM user_tokens WHERE expires_at < ?', [date('Y-m-d H:i:s', time() - 30 * 86400)]);
-        Db::q('DELETE FROM notifications WHERE created_at < ?', [date('Y-m-d H:i:s', time() - 180 * 86400)]);
-        Dossier::purge();
-        Control::daily();
+        $today = date('Y-m-d');
+        if (setting('last_daily') === $today) return;
+        // Deux visites au même instant : une seule fait le travail.
+        Db::q("INSERT IGNORE INTO settings (name, value) VALUES ('last_daily', '')");
+        if (!Db::q("UPDATE settings SET value=? WHERE name='last_daily' AND value<>?", [$today, $today])->rowCount()) return;
+        try {
+            foreach (Db::all('SELECT * FROM leases WHERE left_on IS NULL') as $lease) self::fill($lease);
+        } catch (Throwable $e) {
+            setting('last_daily', '');
+            throw $e;
+        }
+        $rest = static fn() => Auth::system(static function (): void {
+            Db::q('DELETE FROM attempts WHERE at < ?', [date('Y-m-d H:i:s', time() - 86400)]);
+            Db::q('DELETE FROM user_tokens WHERE expires_at < ?', [date('Y-m-d H:i:s', time() - 30 * 86400)]);
+            Db::q('DELETE FROM notifications WHERE created_at < ?', [date('Y-m-d H:i:s', time() - 180 * 86400)]);
+            // Une tâche en panne ne bloque pas les autres.
+            foreach ([Dossier::purge(...), Control::recurring(...), Control::remindRemittance(...), Control::remindTenants(...), Control::followUps(...), Control::weekly(...)] as $task) {
+                try { $task(); } catch (Throwable $e) { error_log((string) $e); }
+            }
+        });
+        if (!$later) { $rest(); return; }
+        register_shutdown_function(static function () use ($rest): void {
+            if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+            ignore_user_abort(true);
+            if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+            $rest();
+        });
     }
 
     /** Reste dû aujourd'hui sur un bail (mois en cours compris). */

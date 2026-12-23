@@ -42,7 +42,13 @@ final class Guide
         return strtr($s, ['é' => 'e', 'è' => 'e', 'ê' => 'e', 'à' => 'a', 'â' => 'a', 'ç' => 'c', 'î' => 'i', 'ï' => 'i', 'ô' => 'o', 'ù' => 'u', 'û' => 'u', '’' => "'"]);
     }
 
-    public static function tour(): array { return self::content()['tour'][Auth::isTenant() ? 'tenant' : 'staff']; }
+    /** Les étapes du guide de départ, chacune avec son dessin (app/scenes.php). */
+    public static function tour(): array
+    {
+        $who = Auth::isTenant() ? 'tenant' : 'staff';
+        $art = ['staff' => ['today', 'facade', 'link', 'money'], 'tenant' => ['rent', 'receipt', 'repair', 'folder']][$who];
+        return array_map(static fn($s, $a) => ['title' => $s[0], 'text' => $s[1], 'art' => $a], self::content()['tour'][$who], $art);
+    }
 
     // ── Nouveautés ─────────────────────────────────────────────────────────
     public static function updates(): array
@@ -50,7 +56,7 @@ final class Guide
         $out = [];
         foreach (require ROOT . '/app/help/updates.php' as $v) {
             $items = array_values(array_filter($v['items'], static fn($i) => self::allowed($i['roles'])));
-            if ($items) $out[] = ['version' => $v['version'], 'date' => $v['date'], 'items' => array_map(static fn($i) => ['title' => $i[locale()][0], 'text' => $i[locale()][1], 'link' => $i['link']], $items)];
+            if ($items) $out[] = ['version' => $v['version'], 'date' => $v['date'], 'items' => array_map(static fn($i) => ['title' => $i[locale()][0], 'text' => $i[locale()][1], 'link' => $i['link'], 'icon' => $i['icon'] ?? 'news', 'art' => $i['art'] ?? $i['icon'] ?? 'news'], $items)];
         }
         return $out;
     }

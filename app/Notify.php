@@ -15,6 +15,14 @@ final class Notify
     {
         foreach (Access::staffOf($propertyId, $permission) as $u) self::user($u['id'], $message, $args, $url, $mail);
     }
+    /** Rappel à l'équipe d'un bien, pas plus d'une fois tous les $days jours pour la même chose. */
+    public static function nudge(int $propertyId, string $permission, int $days, string $message, array $args, string $url, bool $mail = false): void
+    {
+        foreach (Access::staffOf($propertyId, $permission) as $u) {
+            if (Db::val('SELECT 1 FROM notifications WHERE user_id=? AND message=? AND url=? AND args=? AND created_at > ? LIMIT 1', [$u['id'], $message, $url, json_encode($args, JSON_UNESCAPED_UNICODE), date('Y-m-d H:i:s', time() - $days * 86400 + 3600)])) continue;
+            self::user((int) $u['id'], $message, $args, $url, $mail);
+        }
+    }
     private static function alert(int $userId, string $message, array $args, string $url): void
     {
         $u = Db::one('SELECT name, email, locale, mail_alerts FROM users WHERE id=? AND is_active=1', [$userId]);
@@ -24,6 +32,17 @@ final class Notify
             self::mail($u['email'], mb_strimwidth($text, 0, 90, '…'), t('Bonjour %s', explode(' ', $u['name'])[0]) . ",\n\n" . $text . "\n\n" . t('Pour voir le détail : %s', url($url))
                 . "\n\n" . t('Vous recevez cet e-mail pour les moments importants. Vous pouvez l’arrêter dans Mon compte.'));
         });
+    }
+    /** Empreinte de ce que la personne peut voir changer : l'écran se met à jour quand elle change. */
+    public static function pulse(): array
+    {
+        $last = Db::one('SELECT id, message, args FROM notifications WHERE user_id=? AND read_at IS NULL ORDER BY id DESC LIMIT 1', [Auth::id()]);
+        $unread = self::unread();
+        $seen = [Auth::id(), $unread, $last['id'] ?? 0];
+        if (!Auth::isTenant()) array_push($seen, Db::val("SELECT id FROM audit_log WHERE action NOT IN ('login','logout') ORDER BY id DESC LIMIT 1"),
+            Db::val('SELECT MAX(id) FROM payments'), Db::val('SELECT MAX(id) FROM requests'), Db::val('SELECT MAX(id) FROM comments'));
+        return ['sig' => substr(hash_hmac('sha256', implode('-', $seen), (string) config('app_key')), 0, 16), 'unread' => $unread, 'last' => (int) ($last['id'] ?? 0),
+            'text' => $last ? t($last['message'], ...(json_decode($last['args'] ?: '[]', true) ?: [])) : ''];
     }
     public static function unread(): int
     {

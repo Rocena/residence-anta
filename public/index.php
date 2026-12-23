@@ -27,6 +27,7 @@ try {
         exit("ANTA immo n'est pas encore configurée : copiez config/config.example.php vers config/config.php.");
     }
     Updates::run();
+    if ($method === 'GET') Rent::daily(true);
     Auth::start();
 
     // [méthode, chemin, action, accès]
@@ -50,7 +51,6 @@ try {
         if ($access === 'tenant' && !Auth::isTenant()) abort(403);
         if ($access !== 'auth' && $access !== 'tenant') Access::need($access);
         if (!Auth::isTenant()) {
-            Rent::daily();
             if (setting('require_2fa') === '1' && !Mfa::has(Auth::user()) && !str_starts_with($path, '/compte') && $path !== '/deconnexion') {
                 redirect('/compte', t('Pour protéger l’argent et les données, activez d’abord la double vérification.'), 'info');
             }

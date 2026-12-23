@@ -1,5 +1,5 @@
 <?= partial('layout/head', compact('title')) ?>
-<body class="focus-page">
-<main id="main" class="focus-main"><?= $content ?></main>
+<body class="story-page">
+<main id="main" class="story"><?= $content ?></main>
 <?= partial('layout/flash') ?>
 </body></html>

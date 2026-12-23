@@ -4,7 +4,7 @@ return [
     'tour' => [
         'staff' => [
             ['Today', 'Every morning, the Today page tells you what is waiting: payments to check, late rent, urgent requests, tasks. Clear it, and you are done.'],
-            ['Your buildings, drawn', 'Each building is drawn floor by floor. A lit window: the rent is paid. Red: late. Dashed: the home is free. Tap a window to open the home.'],
+            ['Your buildings, drawn', 'Each building is drawn floor by floor. A lit window: the rent is paid. Red: late. Blue: the home is free. Tap a window to open the home.'],
             ['A new tenant', 'In Tenants, “Send a move-in link”: the future tenant fills in their file on their phone, you check it, both sign online, and their space opens.'],
             ['The money', 'Tenants report their payments with a proof. You confirm, the receipt goes out by itself. Accounting follows every income and expense, property by property.'],
         ],
@@ -51,7 +51,7 @@ return [
         'securite' => ['title' => 'Protecting your account', 'topic' => 'account', 'roles' => ['staff', 'tenant'], 'summary' => 'Password, two-step verification, sign-out.', 'link' => ['/compte', 'My account'],
             'body' => "- Choose a short sentence as your password, different from your other accounts.\n- Turn on two-step verification in “My account”: a code from your phone is asked at each sign-in.\n- After thirty minutes without activity, you are signed out.\n- Never share an access or move-in link: it is personal."],
         'telephone' => ['title' => 'Putting ANTA immo on your phone', 'topic' => 'start', 'roles' => ['public'], 'summary' => 'An icon on the home screen, like an app.',
-            'body' => "## Android\nIn Chrome, open the menu (the three dots), then “Add to Home screen”.\n\n## iPhone\nIn Safari, tap the share button, then “Add to Home Screen”.\n\nYou then open ANTA immo in one tap. Nothing is installed from a store."],
+            'body' => "## Android\nIn Chrome, open the menu (the three dots), then “Add to Home screen”.\n\n## iPhone\nIn Safari, tap the share button, then “Add to Home Screen”.\n\n## Even simpler\nIn ANTA immo, tap your initial at the top, then “Install on this device”. The first time, sign in again inside the app.\n\n## Without a connection\nANTA immo needs the internet. If the connection drops, a message tells you and the page comes back by itself. Your data is not kept on the phone: if it is lost, nobody can read it without signing in."],
     ],
     'topics' => ['start' => 'Getting started', 'rent' => 'Rent and payments', 'tenant' => 'Tenants and agreements', 'works' => 'Requests and expenses', 'books' => 'Accounting', 'account' => 'Account and security'],
 ];

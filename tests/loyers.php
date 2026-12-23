@@ -153,3 +153,44 @@ ok(!str_contains((new Visiteur('technique'))->get('/depenses')->body, 'plus cher
 // 14. Recouvrement.
 ok($manager->get('/loyers/recouvrement')->code === 200 && str_contains($manager->body, 'jours de retard'), 'retards classés par ancienneté');
 same(403, $care->get('/loyers/recouvrement')->code, 'recouvrement fermé à l’intendant');
+
+// Automatisation : rappels rattrapés, jamais en double, jamais si un paiement attend ; suivi ; point de la semaine ; écran vivant.
+$again = static function (): void { run("DELETE FROM settings WHERE name IN ('last_daily','last_weekly')"); (new Visiteur())->get('/connexion'); };
+$r = (int) val('SELECT r.id FROM rents r JOIN leases l ON l.id=r.lease_id WHERE l.left_on IS NULL AND NOT EXISTS (SELECT 1 FROM allocations a WHERE a.rent_id=r.id) AND NOT EXISTS (SELECT 1 FROM payments y WHERE y.lease_id=l.id AND y.status=\'pending\') ORDER BY r.id DESC LIMIT 1');
+$set = static fn(string $due, ?string $done) => run('UPDATE rents SET due_date=?, auto_reminded=? WHERE id=?', [date('Y-m-d', strtotime($due)), $done, $r]);
+$got = static fn() => val('SELECT auto_reminded FROM rents WHERE id=?', [$r]);
+$set('-5 days', null); $again();
+same(date('Y-m-d'), $got(), 'rappel manqué rattrapé deux jours plus tard, même à la visite d’un inconnu');
+$set('-5 days', $y = date('Y-m-d', strtotime('-1 day'))); $again();
+same($y, $got(), 'pas de second rappel pour la même étape');
+$set('-1 day', null); $again();
+same(null, $got(), 'pas de rappel avant trois jours de retard');
+$pl = (int) val('SELECT lease_id FROM rents WHERE id=?', [$r]);
+run("INSERT INTO payments (lease_id, amount, method, paid_on, status, created_by, created_at) VALUES (?, 100, 'cash', ?, 'pending', 1, ?)", [$pl, date('Y-m-d'), date('Y-m-d H:i:s', strtotime('-3 days'))]);
+$set('-5 days', null); $again();
+same(null, $got(), 'pas de rappel tant qu’un paiement déclaré attend');
+$n = static fn() => (int) val("SELECT COUNT(*) FROM notifications WHERE message LIKE 'Paiement en attente depuis%'");
+$one = $n(); $again();
+ok($one > 0 && $one === $n(), 'paiement qui attend : rappelé une fois à l’équipe, pas chaque jour');
+run("REPLACE INTO settings (name, value) VALUES ('auto_reminders', '0')"); run("DELETE FROM payments WHERE lease_id=? AND status='pending'", [$pl]); $again();
+same(null, $got(), 'rappels coupés dans les réglages');
+run("DELETE FROM settings WHERE name='auto_reminders'");
+$weekly = (bool) array_filter(glob(getenv('ANTA_OUTBOX') . '/*.txt'), static fn($f) => str_contains((string) file_get_contents($f), 'Votre semaine en bref'));
+same((int) date('N') <= 3, $weekly, 'point de la semaine envoyé en début de semaine seulement');
+$sig = static fn(Visiteur $v): string => (string) ($v->get('/direct')->json['sig'] ?? '');
+$a = $sig($admin); $b = $sig($tenant);
+same([$a, $b], [$sig($admin), $sig($tenant)], 'écran vivant : rien ne change sans raison');
+run("INSERT INTO audit_log (action, ip, at) VALUES ('essai', '-', NOW())");
+ok($a !== $sig($admin) && $b === $sig($tenant), 'écran vivant : l’équipe voit le changement, le locataire non concerné non');
+same(303, (new Visiteur())->get('/direct')->code, 'écran vivant fermé sans connexion');
+
+
+// Une demande de locataire va d'office à la personne qui suit seule le bien ; à plusieurs, chacun choisit.
+[$al, $pid] = array_map('intval', explode(',', (string) val('SELECT CONCAT(l.id, ",", un.property_id) FROM leases l JOIN units un ON un.id=l.unit_id JOIN tenants t ON t.id=l.tenant_id JOIN users u ON u.id=t.user_id WHERE l.left_on IS NULL AND u.email=\'locataire1@demo.test\' LIMIT 1')));
+$team = "FROM users u JOIN user_properties x ON x.user_id=u.id WHERE x.property_id=$pid AND u.is_active=1 AND u.role IN ('manager','caretaker','technician')";
+$who = (int) val("SELECT MIN(u.id) $team");
+$other = (int) val("SELECT COUNT(*) $team") - 1;
+$ask = static function () use ($tenant, $al): ?int { $tenant->get('/espace/demandes'); $tenant->post('/espace/demandes', ['lease_id' => $al, 'category' => 'water', 'title' => 'Fuite', 'body' => 'Sous l’évier']); $x = val('SELECT assignee_id FROM requests ORDER BY id DESC LIMIT 1'); return $x === null ? null : (int) $x; };
+if ($other > 0) same(null, $ask(), 'plusieurs personnes suivent le bien : personne n’est désigné d’office');
+run("DELETE x FROM user_properties x JOIN users u ON u.id=x.user_id WHERE x.property_id=? AND u.id<>? AND u.role IN ('manager','caretaker','technician')", [$pid, $who]);
+same($who, $ask(), 'une seule personne suit le bien : la demande lui revient');

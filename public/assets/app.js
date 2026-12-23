@@ -3,19 +3,23 @@ const askFirst = (() => {
   'use strict';
   const $ = (s, root = document) => root.querySelector(s);
   const csrfHeader = { 'X-Requested-With': 'fetch', Accept: 'application/json' };
+  const quietly = window.fetch.bind(window);
+  // Le contenu tel que le serveur l'a envoyé : sert à savoir si quelque chose a vraiment changé.
+  let served = document.body.matches('.app') ? $('#main').innerHTML : '';
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   // Une transition interrompue (onglet en arrière-plan, navigation rapide) n'est pas une erreur.
   for (const ev of ['pageswap', 'pagereveal']) addEventListener(ev, (e) => { e.viewTransition?.ready.catch(() => {}); e.viewTransition?.finished.catch(() => {}); });
 
   // ── Messages ─────────────────────────────────────────────────────────
-  const toast = (text, type = 'ok') => {
+  const toast = (text, type = 'ok', url = '') => {
     if (!text) return;
     const p = document.createElement('p');
     p.className = `toast is-${type}`;
     const span = document.createElement('span');
     span.textContent = text;
     p.append(span);
+    if (url) { const a = document.createElement('a'); a.href = url; a.textContent = document.documentElement.lang === 'en' ? 'View' : 'Voir'; p.append(a); }
     $('#toasts').replaceChildren(p);
     fade(p);
   };
@@ -54,6 +58,19 @@ const askFirst = (() => {
     d.showModal();
   });
 
+  // Menus et compteurs, puis le contenu. #main reste le même élément : les gestes qui y sont attachés continuent.
+  const place = (next) => {
+    for (const s of ['.side nav', '.bar', '.top > .icon-btn']) {
+      const a = $(s), b = next.querySelector(s);
+      if (a && b && a.outerHTML !== b.outerHTML) a.replaceWith(document.adoptNode(b));
+    }
+  };
+  const renew = (next) => {
+    const b = next.querySelector('#main');
+    served = b.innerHTML;
+    $('#main').replaceChildren(...[...b.childNodes].map((n) => document.adoptNode(n)));
+  };
+
   // ── Formulaires AJAX : envoi sans recharger, puis mise à jour de la page ──
   const refresh = async (url) => {
     const res = await fetch(url, { headers: { Accept: 'text/html' } });
@@ -62,10 +79,8 @@ const askFirst = (() => {
     const samePage = new URL(res.url).pathname === location.pathname;
     const y = scrollY;
     const swap = () => {
-      for (const s of ['#main', '.side nav', '.bar', '.top > .icon-btn']) {
-        const a = $(s), b = next.querySelector(s);
-        if (a && b) a.replaceWith(document.adoptNode(b));
-      }
+      place(next);
+      renew(next);
       document.title = next.title;
       const target = new URL(res.url);
       if (!samePage) history.pushState(null, '', target.pathname + target.search);
@@ -304,17 +319,78 @@ const askFirst = (() => {
   document.addEventListener('close', hush, true);
   addEventListener('pagehide', hush);
 
-  // ── Installer l'application : proposé seulement quand l'appareil le permet ──
-  let installer = null;
-  const showInstall = () => document.querySelectorAll('[data-install]').forEach((b) => { b.hidden = !installer; });
+  // ── Application installée : installation, réseau coupé, fichiers ──
+  const english = document.documentElement.lang === 'en';
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const device = ios ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : '';
+  let installer = null, done = installed;
+  // L'iPhone n'a pas de fenêtre d'installation : on montre alors les gestes, un par un.
+  const showInstall = () => {
+    const can = !done && !!(installer || device);
+    document.querySelectorAll('[data-install]').forEach((b) => { b.hidden = !can; });
+    document.querySelectorAll('[data-install-tip]').forEach((b) => { b.hidden = !can || !device || !!localStorage.getItem('install-later'); });
+    document.querySelectorAll('[data-device]').forEach((l) => { l.hidden = l.dataset.device !== (device || 'android'); });
+  };
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installer = e; showInstall(); });
-  addEventListener('appinstalled', () => { installer = null; showInstall(); });
+  addEventListener('appinstalled', () => { installer = null; done = true; showInstall(); toast(english ? 'ANTA immo is on your device.' : 'ANTA immo est installée sur votre appareil.'); });
   document.addEventListener('click', async (e) => {
-    if (!e.target.closest('[data-install]') || !installer) return;
+    if (e.target.closest('[data-install-later]')) { localStorage.setItem('install-later', '1'); showInstall(); return; }
+    if (!e.target.closest('[data-install]')) return;
+    $('#me-menu')?.hidePopover?.();
+    if (!installer) { open($('#install')); return; }
     installer.prompt();
     await installer.userChoice;
     installer = null; showInstall();
   });
+
+  if ('serviceWorker' in navigator) addEventListener('load', async () => {
+    try {
+      await navigator.serviceWorker.register('/sw.js');
+      const { active } = await navigator.serviceWorker.ready;
+      const root = document.documentElement;
+      const look = [root.lang, root.dataset.theme, root.dataset.text, $('link[rel=stylesheet]').getAttribute('href'), $('script[src]').getAttribute('src')].join(' ');
+      if (localStorage.getItem('offline-look') !== look) { active.postMessage('keep'); localStorage.setItem('offline-look', look); }
+    } catch { /* Sans service worker, le site marche comme avant. */ }
+  });
+
+  // Page « Pas de réseau » : réessaie seule, sans rien demander.
+  if (document.body.matches('.offline') && location.pathname !== '/hors-connexion') {
+    const back = async () => { try { if ((await fetch('/sw.js', { cache: 'no-store' })).ok) location.replace(location.href); } catch { /* toujours coupé */ } };
+    addEventListener('online', back);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) back(); });
+    setInterval(() => { if (!document.hidden) back(); }, 6000);
+    $('[data-retry]').addEventListener('click', async (e) => { const b = e.currentTarget; b.setAttribute('aria-busy', 'true'); await back(); setTimeout(() => b.removeAttribute('aria-busy'), 500); });
+  } else if (!document.body.matches('.offline')) {
+    const net = document.createElement('p');
+    net.className = 'net'; net.setAttribute('role', 'status');
+    document.body.append(net);
+    const tell = () => { net.textContent = navigator.onLine ? '' : english ? 'No connection. Wait before you save.' : 'Pas de réseau. Attendez avant d’enregistrer.'; };
+    addEventListener('online', tell); addEventListener('offline', tell); tell();
+  }
+
+  // iPhone, application installée : un fichier ouvert seul n'a pas de bouton retour. On le montre dans une fenêtre.
+  let file = null;
+  if (navigator.standalone === true) document.addEventListener('click', async (e) => {
+    const link = e.target.closest('a[href^="/fichiers/"], a[download]');
+    const box = $('#file');
+    if (!link || !box) return;
+    e.preventDefault();
+    try {
+      const res = await fetch(link.href);
+      const type = (res.headers.get('content-type') || '').split(';')[0];
+      if (!res.ok || type === 'text/html') { location.href = link.href; return; }
+      const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/i.exec(res.headers.get('content-disposition') || '')?.[1] || '') || /filename="?([^";]+)/i.exec(res.headers.get('content-disposition') || '')?.[1] || link.textContent.trim() || 'ANTA';
+      file = new File([await res.blob()], name, { type });
+      const img = $('img', box);
+      if (img.src) URL.revokeObjectURL(img.src);
+      img.hidden = !type.startsWith('image/');
+      if (img.hidden) img.removeAttribute('src'); else { img.src = URL.createObjectURL(file); img.alt = name; }
+      $('[data-file-text]', box).textContent = name;
+      open(box);
+    } catch { toast(english ? 'The file could not be opened. Check your network.' : 'Le fichier ne s’ouvre pas. Vérifiez votre réseau.', 'error'); }
+  });
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-file-share]') && file) navigator.share?.({ files: [file] }).catch(() => {}); });
 
   // ── Photo : un grand bouton et un aperçu à la place du champ du navigateur ──
   const icons = { camera: '<svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M4.5 7.500H8L9.500 5h5L16 7.500h3.500a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V8.500a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.500"/></svg>' };
@@ -387,7 +463,56 @@ const askFirst = (() => {
     box.closest('dialog')?.addEventListener('close', () => rec?.stop());
   };
 
+  // Tableaux : le nom de chaque colonne est recopié sur les cellules, pour l'affichage en fiches sur téléphone.
+  // Les grands tableaux (compte de résultat, aperçu brut d'un fichier) gardent leurs colonnes et défilent.
+  const cards = (table) => {
+    const heads = [...table.querySelectorAll('thead th')].map((h) => h.textContent.trim());
+    table.classList.add('as-cards');
+    const role = (sel, name) => table.querySelectorAll(sel).forEach((el) => el.setAttribute('role', name));
+    table.setAttribute('role', 'table');
+    role('thead, tbody, tfoot', 'rowgroup'); role('tr', 'row'); role('td', 'cell'); role('tbody th, tfoot th', 'rowheader'); role('thead th', 'columnheader');
+    table.querySelectorAll('tbody tr, tfoot tr').forEach((tr) => {
+      let at = 0;
+      for (const cell of tr.cells) { if (cell.colSpan === 1 && heads[at]) cell.dataset.label = heads[at]; at += cell.colSpan; }
+    });
+  };
+
+  // Guide en images : l'étape affichée suit le défilement ; « Suivant » fait défiler, le dernier bouton termine.
+  const story = (box) => {
+    box.dataset.ready = '1';
+    const track = $('.story-track', box), slides = [...track.children], steps = $('.story-steps', box).children;
+    const back = $('[data-story-go="-1"]', box), next = $('[data-story-go="1"]', box), end = $('[data-story-end]', box);
+    let now = -1;
+    const show = () => {
+      const i = Math.max(0, Math.min(slides.length - 1, Math.round(track.scrollLeft / (track.clientWidth || 1))));
+      if (i === now) return;
+      const held = document.activeElement;
+      now = i;
+      slides.forEach((s, k) => { s.classList.toggle('is-on', k === i); s.inert = k !== i; });
+      [...steps].forEach((s, k) => { s.className = k < i ? 'is-done' : k === i ? 'is-now' : ''; });
+      const last = i === slides.length - 1;
+      back.hidden = !i; next.hidden = last; end.hidden = !last;
+      if (held === next && last) $('button', end).focus({ preventScroll: true });
+      if (held === back && !i) next.focus({ preventScroll: true });
+    };
+    const go = (d) => track.scrollTo({ left: Math.max(0, Math.min(slides.length - 1, now + d)) * track.clientWidth, behavior: calm.matches ? 'auto' : 'smooth' });
+    track.addEventListener('scroll', show, { passive: true });
+    // L'écran tourne ou la fenêtre s'ouvre : on reste sur la même étape.
+    new ResizeObserver(() => { if (now > 0) track.scrollLeft = now * track.clientWidth; show(); }).observe(track);
+    box.addEventListener('click', (e) => { const b = e.target.closest('[data-story-go]'); if (b) go(Number(b.dataset.storyGo)); });
+    box.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); go(e.key === 'ArrowRight' ? 1 : -1); } });
+    // Nouveautés ouvertes toutes seules : les fermer ou suivre un lien suffit à les marquer comme vues.
+    const dialog = box.closest('dialog'), form = dialog && $('[data-seen]', dialog);
+    let sent = false;
+    const seenIt = () => { if (form && !sent) { sent = true; fetch(form.action, { method: 'POST', body: new FormData(form), headers: csrfHeader, keepalive: true }).catch(() => {}); } };
+    dialog?.addEventListener('close', () => { seenIt(); track.scrollLeft = 0; });
+    box.addEventListener('click', (e) => { if (e.target.closest('.story-text a')) seenIt(); });
+    show();
+  };
+
   const setup = () => {
+    document.querySelectorAll('[data-story]:not([data-ready])').forEach(story);
+    document.querySelectorAll('.table-wrap > table.report:not(.statement, .raw, .as-cards)').forEach(cards);
     document.querySelectorAll(':is(input, select, textarea):required:not([aria-invalid])').forEach((i) => i.setAttribute('aria-invalid', 'false'));
     if (voice) document.querySelectorAll('[data-listen]').forEach((b) => { b.hidden = false; });
     showInstall();
@@ -470,6 +595,47 @@ const askFirst = (() => {
   else showAlert();
   const stored = sessionStorage.getItem('toast');
   if (stored) { sessionStorage.removeItem('toast'); toast(...JSON.parse(stored)); }
+
+  // ── Écran vivant : ce que les autres font apparaît sans recharger, jamais pendant que vous écrivez ──
+  if (document.body.dataset.live) {
+    let sig = document.body.dataset.live, last = Number(document.body.dataset.last), stale = false, running = false;
+    const passive = { ...csrfHeader, 'X-Passive': '1' };
+    const taken = () => document.hidden || !!$('dialog[open], form[data-dirty], form[data-busy], [aria-busy=true], [data-pad], [data-record].is-on, [data-listen][aria-pressed=true]')
+      || [...document.querySelectorAll('[popover]')].some((p) => p.checkVisibility?.()) || !!document.activeElement?.matches('input, textarea, select')
+      || [...document.querySelectorAll('audio')].some((a) => !a.paused) || String(getSelection()) !== '';
+    const update = async () => {
+      const here = location.pathname + location.search;
+      const res = await quietly(here, { headers: { Accept: 'text/html', 'X-Passive': '1' } });
+      const next = new DOMParser().parseFromString(await res.text(), 'text/html');
+      if (!res.ok || res.redirected || !next.querySelector('body.app') || taken() || here !== location.pathname + location.search) return false;
+      sig = next.body.dataset.live;
+      place(next);
+      if (next.querySelector('#main').innerHTML === served) return true;
+      const y = scrollY, held = [...document.querySelectorAll('#main details')].map((d) => d.open);
+      renew(next);
+      document.querySelectorAll('#main details').forEach((d, i) => { if (i in held) d.open = held[i]; });
+      setup();
+      scrollTo(0, y);
+      return true;
+    };
+    const beat = async () => {
+      if (document.hidden || running || !navigator.onLine) return;
+      running = true;
+      try {
+        const res = await quietly('/direct', { headers: passive });
+        if (res.status === 401) { if (!taken()) location.href = '/connexion'; return; }
+        if (!res.ok) return;
+        const now = await res.json();
+        if (now.sig !== sig) { sig = now.sig; stale = true; }
+        if (now.last > last) { last = now.last; toast(now.text, 'ok', '/notifications/' + now.last); }
+        if (installed) (now.unread ? navigator.setAppBadge?.(now.unread) : navigator.clearAppBadge?.())?.catch(() => {});
+        if (stale && !taken()) stale = !(await update());
+      } catch { /* Réseau coupé : on réessaie au prochain passage. */ } finally { running = false; }
+    };
+    setInterval(beat, 20000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); });
+    addEventListener('online', beat);
+  }
 
   // ── Inactivité : prévenir deux minutes avant la déconnexion ──────────────
   const idle = Number(document.body.dataset.idle) * 1000;

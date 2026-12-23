@@ -42,7 +42,7 @@ Il faut PHP 8.1 ou plus (`pdo_mysql`, `mbstring`, `openssl`, `fileinfo`), MySQL 
 8. Activez la double vérification dans **Mon compte**, puis exigez-la pour l'équipe dans **Réglages**.
 9. Avant d'ouvrir le site, vérifiez que `https://votre-site/config/config.php` et `https://votre-site/storage/` répondent « introuvable » ou « interdit ».
 
-Facultatif, une tâche planifiée chaque nuit : `php /chemin/vers/bin/cron.php`. Sans elle, la première visite du jour crée les échéances.
+Facultatif, une tâche planifiée chaque nuit : `php /chemin/vers/bin/cron.php`. Sans elle, la première visite du jour (équipe, locataire ou page de connexion) fait le travail : échéances, rappels, relances internes et point de la semaine. Avec elle, tout part même si personne n'ouvre le site.
 
 ### Sauvegardes
 

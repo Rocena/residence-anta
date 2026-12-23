@@ -2,6 +2,7 @@
 // [méthode, chemin, action, accès] — toute route sans « public » exige une connexion.
 return [
     ['GET',  '/', 'PublicController::home', 'public'],
+    ['GET',  '/hors-connexion', 'PublicController::offline', 'public'],
     ['GET',  '/legal/{page}', 'PublicController::legal', 'public'],
     ['GET',  '/verifier/{token}', 'PublicController::verify', 'public'],
     ['GET',  '/langue/{code}', 'PublicController::language', 'public'],
@@ -48,6 +49,7 @@ return [
     ['POST', '/compte/cles', 'AccountController::passkeyAdd', 'auth'],
     ['POST', '/compte/cles/{id}/retirer', 'AccountController::passkeyRemove', 'auth'],
     ['POST', '/compte/donnees', 'AccountController::export', 'auth'],
+    ['GET',  '/direct', 'AccountController::live', 'auth'],
     ['GET',  '/notifications', 'AccountController::notifications', 'auth'],
     ['GET',  '/notifications/{id}', 'AccountController::openNotification', 'auth'],
     ['POST', '/notifications/lues', 'AccountController::readAll', 'auth'],
@@ -181,5 +183,6 @@ return [
     ['POST', '/equipe/{id}/inviter', 'TeamController::invite', 'admin'],
     ['GET',  '/reglages', 'TeamController::settings', 'admin'],
     ['POST', '/reglages', 'TeamController::saveSettings', 'admin'],
+    ['POST', '/reglages/automatique', 'TeamController::saveAuto', 'admin'],
     ['GET',  '/journal', 'TeamController::audit', 'admin'],
 ];

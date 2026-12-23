@@ -89,6 +89,12 @@ final class TeamController
         Audit::log('settings.update');
         redirect('/reglages', t('Les réglages sont enregistrés.'));
     }
+    public static function saveAuto(): void
+    {
+        foreach (['auto_reminders', 'auto_followups', 'auto_weekly'] as $k) setting($k, input($k) === '1' ? '1' : '0');
+        Audit::log('settings.auto');
+        redirect('/reglages', t('Les réglages sont enregistrés.'));
+    }
     public static function audit(): void
     {
         $page = min(10000, max(1, (int) get_str('page')));

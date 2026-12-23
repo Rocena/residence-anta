@@ -32,7 +32,7 @@ $rest = array_filter(array_map(static fn($items) => array_filter($items, static 
 $elsewhere = (bool) array_filter(array_merge(...array_values($rest) ?: [[]]), static fn($i) => $active($i[0]));
 ?>
 <?= partial('layout/head', compact('title')) ?>
-<body class="app" data-idle="<?= Auth::IDLE ?>">
+<?php $pulse = Notify::pulse(); ?><body class="app" data-idle="<?= Auth::IDLE ?>" data-live="<?= $pulse['sig'] ?>" data-last="<?= $pulse['last'] ?>">
 <a class="skip" href="#main"><?= t('Aller au contenu') ?></a>
 <?php $initial = e(mb_strtoupper(mb_substr($me['name'], 0, 1))); ?>
 <aside class="side">
@@ -55,6 +55,8 @@ $elsewhere = (bool) array_filter(array_merge(...array_values($rest) ?: [[]]), st
 <nav class="bar" aria-label="<?= t('Raccourcis') ?>"><?php foreach ($bar as $i) echo $link($i); ?><button type="button" command="show-modal" commandfor="more"<?= $elsewhere ? ' aria-current="true"' : '' ?>><?= icon('more') ?><span><?= t('Plus') ?></span></button></nav>
 <?= dialog('more', t('Autres pages'), '<nav class="more">' . implode('', array_map(static fn($name, $items) => '<div>' . ($name && count($rest) > 1 ? '<h2>' . e($name) . '</h2>' : '') . implode('', array_map($link, $items)) . '</div>', array_keys($rest), $rest)) . '</nav>') ?>
 <?php if (!$tenant): ?><dialog id="finder" class="finder" aria-label="<?= t('Recherche') ?>"><div class="finder-field"><?= icon('search') ?><input type="search" name="q" aria-label="<?= t('Chercher un locataire, un logement…') ?>" placeholder="<?= t('Nom, téléphone, numéro de logement…') ?>" autocomplete="off" spellcheck="false" autofocus><button type="button" class="icon-btn" command="close" commandfor="finder" aria-label="<?= t('Fermer') ?>"><?= icon('close') ?></button></div><div id="finder-results" aria-live="polite" data-empty="<?= t('Rien ne correspond. Essayez une partie du nom ou le numéro du logement.') ?>"></div></dialog><?php endif ?>
+<?= dialog('install', t('Mettre ANTA immo sur l’écran d’accueil'), partial('layout/install')) ?>
+<?= dialog('file', t('Votre fichier'), '<img alt="" hidden><p data-file-text></p><footer><button type="button" class="btn primary" data-file-share>' . icon('share') . t('Ouvrir ou enregistrer') . '</button></footer>') ?>
 <?= dialog('idle', t('Vous êtes toujours là ?'), '<p>' . t('Pour protéger vos données, vous serez bientôt déconnecté.') . '</p><footer><button type="button" class="btn primary" data-stay>' . t('Rester connecté') . '</button></footer>') ?>
 <?= partial('layout/confirm') ?>
 <?= partial('layout/flash') ?>

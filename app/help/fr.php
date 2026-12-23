@@ -5,7 +5,7 @@ return [
     'tour' => [
         'staff' => [
             ['Aujourd’hui', 'Chaque matin, la page Aujourd’hui dit ce qui vous attend : paiements à vérifier, retards, demandes urgentes, tâches. Vous la videz, puis c’est fini.'],
-            ['Vos biens en façade', 'Chaque immeuble est dessiné étage par étage. Une fenêtre allumée : le loyer est payé. Rouge : en retard. En pointillé : logement libre. Touchez une fenêtre pour ouvrir le logement.'],
+            ['Vos biens en façade', 'Chaque immeuble est dessiné étage par étage. Une fenêtre allumée : le loyer est payé. Rouge : en retard. Bleue : logement libre. Touchez une fenêtre pour ouvrir le logement.'],
             ['Un nouveau locataire', 'Dans Locataires, « Envoyer un lien d’entrée » : le futur locataire remplit son dossier sur son téléphone, vous vérifiez, chacun signe en ligne, son espace s’ouvre.'],
             ['L’argent', 'Les locataires déclarent leurs paiements avec une preuve. Vous confirmez, la quittance part toute seule. La comptabilité suit chaque recette et chaque dépense, bien par bien.'],
         ],
@@ -52,7 +52,7 @@ return [
         'securite' => ['title' => 'Protéger votre compte', 'topic' => 'account', 'roles' => ['staff', 'tenant'], 'summary' => 'Mot de passe, double vérification, déconnexion.', 'link' => ['/compte', 'Mon compte'],
             'body' => "- Choisissez une courte phrase comme mot de passe, différente de vos autres comptes.\n- Activez la double vérification dans « Mon compte » : un code de votre téléphone sera demandé à chaque connexion.\n- Après trente minutes sans activité, vous êtes déconnecté.\n- Ne partagez jamais un lien d’accès ou d’entrée : il est personnel."],
         'telephone' => ['title' => 'Installer ANTA immo sur votre téléphone', 'topic' => 'start', 'roles' => ['public'], 'summary' => 'Une icône sur l’écran d’accueil, comme une application.',
-            'body' => "## Android\nDans Chrome, ouvrez le menu (les trois points), puis « Ajouter à l’écran d’accueil ».\n\n## iPhone\nDans Safari, touchez le bouton de partage, puis « Sur l’écran d’accueil ».\n\nVous ouvrez ensuite ANTA immo d’un geste. Rien n’est installé depuis une boutique."],
+            'body' => "## Android\nDans Chrome, ouvrez le menu (les trois points), puis « Ajouter à l’écran d’accueil ».\n\n## iPhone\nDans Safari, touchez le bouton de partage, puis « Sur l’écran d’accueil ».\n\n## Encore plus simple\nDans ANTA immo, touchez votre initiale en haut, puis « Installer sur cet appareil ». La première fois, connectez-vous de nouveau dans l’application.\n\n## Sans réseau\nANTA immo a besoin d’Internet. Si le réseau coupe, un message vous le dit et la page revient toute seule. Vos données ne restent pas dans le téléphone : s’il est perdu, personne ne les lit sans connexion."],
     ],
     'topics' => ['start' => 'Bien démarrer', 'rent' => 'Loyers et paiements', 'tenant' => 'Locataires et contrats', 'works' => 'Demandes et dépenses', 'books' => 'Comptabilité', 'account' => 'Compte et sécurité'],
 ];

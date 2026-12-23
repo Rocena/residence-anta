@@ -11,6 +11,7 @@ spl_autoload_register(static function (string $class): void {
 });
 require __DIR__ . '/helpers.php';
 require __DIR__ . '/ui.php';
+require __DIR__ . '/scenes.php';
 
 function config(?string $key = null): mixed
 {

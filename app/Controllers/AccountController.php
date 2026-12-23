@@ -160,6 +160,8 @@ final class AccountController
     {
         page('account/notifications', t('Notifications'), ['items' => Db::all('SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 60', [Auth::id()])]);
     }
+    /** Interrogée toutes les 20 secondes par les écrans ouverts : très légère. */
+    public static function live(): void { send_json(Notify::pulse()); }
     public static function openNotification(int $id): void
     {
         $n = Db::one('SELECT * FROM notifications WHERE id=? AND user_id=?', [$id, Auth::id()]) ?? abort(404);
