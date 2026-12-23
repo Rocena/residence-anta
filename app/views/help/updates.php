@@ -1,0 +1,3 @@
+<?= heading(t('Aide et support'), t('Ce qui change dans ANTA immo, à chaque mise à jour.')) ?>
+<?= tabs(['/aide' => ['help', t('Aide')], '/support' => ['support', t('Mes tickets')], '/nouveautes' => ['news', t('Nouveautés')]], 'news') ?>
+<?php foreach ($versions as $v): ?><section class="release"><h2><?= e(t('Version %s', $v['version'])) ?> <small><?= fdate($v['date']) ?></small></h2><ul class="rows"><?php foreach ($v['items'] as $i): ?><li><a class="row-link" href="<?= e($i['link']) ?>"><span><strong><?= e($i['title']) ?></strong><small><?= e($i['text']) ?></small></span><?= icon('right') ?></a></li><?php endforeach ?></ul></section><?php endforeach ?>

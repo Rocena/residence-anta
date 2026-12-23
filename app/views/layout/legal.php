@@ -1,0 +1,2 @@
+<footer class="legal-links"><nav aria-label="<?= t('Informations juridiques') ?>"><?php foreach (PlatformLegal::pages() as $k => $v): ?><a href="/legal/<?= $k ?>"><?= e($v) ?></a><?php endforeach ?></nav>
+<?php if (!Auth::user()): ?><span><a href="/langue/fr" lang="fr"<?= locale() === 'fr' ? ' aria-current="true"' : '' ?>>Français</a><a href="/langue/en" lang="en"<?= locale() === 'en' ? ' aria-current="true"' : '' ?>>English</a></span><?php endif ?></footer>

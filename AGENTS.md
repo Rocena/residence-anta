@@ -1,9 +1,24 @@
-<!-- BEGIN:nextjs-agent-rules -->
+# ANTA : règles pour modifier le code
 
-# This is NOT the Next.js you know
+Application PHP 8.1+ sans dépendance, MySQL/MariaDB, JavaScript natif. Pas de Composer, pas de npm, pas de compilation.
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+## Repères
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+- `public/` est la seule racine web. `app/routes.php` liste chaque route avec sa permission : toute nouvelle route doit en avoir une.
+- `app/Access.php` : droits par rôle et biens visibles. Toute requête sur un bien, un bail ou un fichier passe par `Access::scope`, `Access::property` ou `Rent::lease`.
+- `app/Rent.php` : échéances, répartition des paiements, quittances. Une quittance est une copie figée.
+- `app/ui.php` : composants (`field`, `dialog_form`, `badge`, `plate`, `facade`…). `app/views/` : pages.
 
-<!-- END:nextjs-agent-rules -->
+## À respecter
+
+- Montants en entiers (plus petite unité) ; `parse_money` et `money` pour convertir. Ne jamais additionner deux devises.
+- Toute valeur affichée passe par `e()`. Requêtes préparées uniquement.
+- La politique de sécurité interdit tout script ou style dans le HTML : ni `style=""`, ni `onclick=""`, ni `<script>` dans une page.
+- Tout formulaire contient `csrf()`.
+- Textes : le français dans `t('…')` sert de clé, l'anglais va dans `app/lang/en.php`. Phrases courtes, sans jargon.
+- Identité : la plaque émaillée. Un seul bleu, police Geist, états toujours écrits en toutes lettres (jamais la couleur seule). Pas de dégradé décoratif, ni halo, ni point lumineux.
+- Zones tactiles de 44 px ou plus, mouvements courts, `prefers-reduced-motion` respecté.
+
+## Avant de terminer
+
+`php tests/acces.php`, `php tests/loyers.php`, `php tests/securite.php` et `php bin/textes.php` doivent réussir.

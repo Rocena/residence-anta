@@ -1,0 +1,340 @@
+-- ANTA : schéma MySQL 5.7+ / MariaDB 10.3+
+-- Les montants sont des entiers dans la plus petite unité de la devise
+-- (franc CFA : 1 = 1 F ; cedi : 1 = 1 pesewa). Jamais de nombres à virgule.
+SET NAMES utf8mb4;
+
+CREATE TABLE users (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(190) NULL UNIQUE,
+  phone VARCHAR(20) NULL UNIQUE,
+  password_hash VARCHAR(255) NULL,
+  role VARCHAR(20) NOT NULL,
+  locale CHAR(2) NOT NULL DEFAULT 'fr',
+  totp_secret VARCHAR(255) NULL,
+  totp_last_step BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  recovery_codes TEXT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  session_version INT UNSIGNED NOT NULL DEFAULT 1,
+  last_login_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE settings (
+  name VARCHAR(60) PRIMARY KEY,
+  value TEXT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE counters (
+  name VARCHAR(40) PRIMARY KEY,
+  value INT UNSIGNED NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE user_tokens (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE attempts (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  bucket CHAR(64) NOT NULL,
+  at DATETIME NOT NULL,
+  KEY (bucket, at), KEY (at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE consents (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  document VARCHAR(30) NOT NULL,
+  version VARCHAR(20) NOT NULL,
+  accepted_at DATETIME NOT NULL,
+  ip VARCHAR(45) NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE properties (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  address VARCHAR(190) NOT NULL,
+  city VARCHAR(80) NOT NULL,
+  country CHAR(2) NOT NULL,
+  landlord_name VARCHAR(120) NOT NULL DEFAULT '',
+  landlord_contact VARCHAR(190) NOT NULL DEFAULT '',
+  payment_info TEXT NULL,
+  archived_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE user_properties (
+  user_id INT UNSIGNED NOT NULL,
+  property_id INT UNSIGNED NOT NULL,
+  PRIMARY KEY (user_id, property_id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE units (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  property_id INT UNSIGNED NOT NULL,
+  label VARCHAR(12) NOT NULL,
+  floor SMALLINT NOT NULL DEFAULT 0,
+  type VARCHAR(20) NOT NULL DEFAULT 'apartment',
+  rent BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  charges BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  in_works TINYINT(1) NOT NULL DEFAULT 0,
+  UNIQUE KEY (property_id, label),
+  FOREIGN KEY (property_id) REFERENCES properties(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE tenants (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NULL UNIQUE,
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(190) NULL,
+  phone VARCHAR(20) NULL,
+  emergency_contact VARCHAR(190) NOT NULL DEFAULT '',
+  notes TEXT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE leases (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  unit_id INT UNSIGNED NOT NULL,
+  tenant_id INT UNSIGNED NOT NULL,
+  start_date DATE NOT NULL,
+  end_date DATE NULL,
+  tracked_from DATE NOT NULL,
+  rent BIGINT UNSIGNED NOT NULL,
+  charges BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  deposit BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  due_day TINYINT UNSIGNED NOT NULL DEFAULT 5,
+  left_on DATE NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY (unit_id, left_on), KEY (tenant_id),
+  FOREIGN KEY (unit_id) REFERENCES units(id),
+  FOREIGN KEY (tenant_id) REFERENCES tenants(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE rents (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  lease_id INT UNSIGNED NOT NULL,
+  period DATE NOT NULL,
+  amount BIGINT UNSIGNED NOT NULL,
+  due_date DATE NOT NULL,
+  reminded_at DATETIME NULL,
+  UNIQUE KEY (lease_id, period), KEY (due_date),
+  FOREIGN KEY (lease_id) REFERENCES leases(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE files (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  stored_name CHAR(40) NOT NULL UNIQUE,
+  original_name VARCHAR(190) NOT NULL,
+  mime VARCHAR(60) NOT NULL,
+  size INT UNSIGNED NOT NULL,
+  kind VARCHAR(20) NOT NULL,
+  property_id INT UNSIGNED NULL,
+  tenant_id INT UNSIGNED NULL,
+  shared TINYINT(1) NOT NULL DEFAULT 0,
+  uploaded_by INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (property_id) REFERENCES properties(id),
+  FOREIGN KEY (tenant_id) REFERENCES tenants(id),
+  FOREIGN KEY (uploaded_by) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE payments (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  lease_id INT UNSIGNED NOT NULL,
+  amount BIGINT UNSIGNED NOT NULL,
+  method VARCHAR(20) NOT NULL,
+  paid_on DATE NOT NULL,
+  external_ref VARCHAR(80) NOT NULL DEFAULT '',
+  file_id INT UNSIGNED NULL,
+  status VARCHAR(12) NOT NULL DEFAULT 'pending',
+  reason VARCHAR(255) NOT NULL DEFAULT '',
+  created_by INT UNSIGNED NOT NULL,
+  reviewed_by INT UNSIGNED NULL,
+  reviewed_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY (status), KEY (lease_id, status),
+  FOREIGN KEY (lease_id) REFERENCES leases(id),
+  FOREIGN KEY (file_id) REFERENCES files(id),
+  FOREIGN KEY (created_by) REFERENCES users(id),
+  FOREIGN KEY (reviewed_by) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE allocations (
+  payment_id INT UNSIGNED NOT NULL,
+  rent_id INT UNSIGNED NOT NULL,
+  amount BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (payment_id, rent_id), KEY (rent_id),
+  FOREIGN KEY (payment_id) REFERENCES payments(id),
+  FOREIGN KEY (rent_id) REFERENCES rents(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE receipts (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  payment_id INT UNSIGNED NOT NULL UNIQUE,
+  number VARCHAR(30) NOT NULL UNIQUE,
+  token CHAR(32) NOT NULL UNIQUE,
+  is_full TINYINT(1) NOT NULL,
+  snapshot TEXT NOT NULL,
+  issued_at DATETIME NOT NULL,
+  voided_at DATETIME NULL,
+  FOREIGN KEY (payment_id) REFERENCES payments(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE projects (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  property_id INT UNSIGNED NOT NULL,
+  title VARCHAR(150) NOT NULL,
+  description TEXT NULL,
+  status VARCHAR(12) NOT NULL DEFAULT 'planned',
+  lead_id INT UNSIGNED NULL,
+  due_date DATE NULL,
+  budget BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  created_by INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (property_id) REFERENCES properties(id),
+  FOREIGN KEY (lead_id) REFERENCES users(id),
+  FOREIGN KEY (created_by) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE tasks (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  project_id INT UNSIGNED NOT NULL,
+  title VARCHAR(190) NOT NULL,
+  assignee_id INT UNSIGNED NULL,
+  due_date DATE NULL,
+  done_at DATETIME NULL,
+  done_by INT UNSIGNED NULL,
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+  FOREIGN KEY (assignee_id) REFERENCES users(id),
+  FOREIGN KEY (done_by) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE requests (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  property_id INT UNSIGNED NOT NULL,
+  unit_id INT UNSIGNED NULL,
+  tenant_id INT UNSIGNED NULL,
+  category VARCHAR(20) NOT NULL,
+  title VARCHAR(150) NOT NULL,
+  is_urgent TINYINT(1) NOT NULL DEFAULT 0,
+  status VARCHAR(12) NOT NULL DEFAULT 'new',
+  assignee_id INT UNSIGNED NULL,
+  project_id INT UNSIGNED NULL,
+  created_by INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY (property_id, status),
+  FOREIGN KEY (property_id) REFERENCES properties(id),
+  FOREIGN KEY (unit_id) REFERENCES units(id),
+  FOREIGN KEY (tenant_id) REFERENCES tenants(id),
+  FOREIGN KEY (assignee_id) REFERENCES users(id),
+  FOREIGN KEY (project_id) REFERENCES projects(id),
+  FOREIGN KEY (created_by) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE comments (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  request_id INT UNSIGNED NULL,
+  project_id INT UNSIGNED NULL,
+  user_id INT UNSIGNED NOT NULL,
+  body TEXT NOT NULL,
+  is_internal TINYINT(1) NOT NULL DEFAULT 0,
+  file_id INT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (request_id) REFERENCES requests(id) ON DELETE CASCADE,
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id),
+  FOREIGN KEY (file_id) REFERENCES files(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE expenses (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  property_id INT UNSIGNED NOT NULL,
+  project_id INT UNSIGNED NULL,
+  label VARCHAR(150) NOT NULL,
+  category VARCHAR(20) NOT NULL,
+  payee VARCHAR(120) NOT NULL DEFAULT '',
+  amount BIGINT UNSIGNED NOT NULL,
+  spent_on DATE NOT NULL,
+  status VARCHAR(12) NOT NULL DEFAULT 'pending',
+  reason VARCHAR(255) NOT NULL DEFAULT '',
+  file_id INT UNSIGNED NULL,
+  created_by INT UNSIGNED NOT NULL,
+  approved_by INT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY (property_id, status, spent_on),
+  FOREIGN KEY (property_id) REFERENCES properties(id),
+  FOREIGN KEY (project_id) REFERENCES projects(id),
+  FOREIGN KEY (file_id) REFERENCES files(id),
+  FOREIGN KEY (created_by) REFERENCES users(id),
+  FOREIGN KEY (approved_by) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE news (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  property_id INT UNSIGNED NULL,
+  title VARCHAR(150) NOT NULL,
+  body TEXT NOT NULL,
+  is_pinned TINYINT(1) NOT NULL DEFAULT 0,
+  created_by INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (property_id) REFERENCES properties(id),
+  FOREIGN KEY (created_by) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE documents (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  property_id INT UNSIGNED NOT NULL,
+  lease_id INT UNSIGNED NULL,
+  type VARCHAR(30) NOT NULL,
+  title VARCHAR(150) NOT NULL,
+  locale CHAR(2) NOT NULL DEFAULT 'fr',
+  body MEDIUMTEXT NULL,
+  file_id INT UNSIGNED NULL,
+  shared_at DATETIME NULL,
+  accepted_at DATETIME NULL,
+  accepted_by INT UNSIGNED NULL,
+  accepted_ip VARCHAR(45) NULL,
+  body_hash CHAR(64) NULL,
+  created_by INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (property_id) REFERENCES properties(id),
+  FOREIGN KEY (lease_id) REFERENCES leases(id),
+  FOREIGN KEY (file_id) REFERENCES files(id),
+  FOREIGN KEY (created_by) REFERENCES users(id),
+  FOREIGN KEY (accepted_by) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE notifications (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  message VARCHAR(190) NOT NULL,
+  args TEXT NULL,
+  url VARCHAR(190) NOT NULL,
+  read_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY (user_id, read_at),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE audit_log (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NULL,
+  action VARCHAR(40) NOT NULL,
+  entity VARCHAR(30) NOT NULL DEFAULT '',
+  entity_id INT UNSIGNED NULL,
+  details TEXT NULL,
+  ip VARCHAR(45) NOT NULL,
+  at DATETIME NOT NULL,
+  KEY (at), KEY (entity, entity_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

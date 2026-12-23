@@ -1,0 +1,12 @@
+<?php $landlord = $d['landlord_name'] ?: setting('company_name'); ?>
+<header class="entry-head"><p class="step-count"><?= t('Dernière étape') ?></p><h1><?= t('Lisez et signez votre contrat') ?></h1><p><?= e(t('%s a vérifié votre dossier et signé le contrat le %s. À vous.', $landlord, fdate($d['approved_at']))) ?></p></header>
+<article class="paper" lang="<?= e($d['locale']) ?>"><header class="paper-head"><div><?= logo_mark() ?><div><strong><?= e($landlord) ?></strong><p><?= e($d['property']) ?></p></div></div><p><?= e(t('Logement %s', $d['label'])) ?></p></header><h1><?= e(in_locale($d['locale'], static fn() => LegalTemplates::types($d['country'])['lease'][0])) ?></h1><?= document_html($d['contract']) ?>
+<footer><p><?= e(t('Signé pour le bailleur par %s le %s.', $d['approved_name'], fdatetime($d['approved_at']))) ?></p></footer></article>
+<form method="post" action="/entree/<?= e($token) ?>/signer" data-door data-confirm="<?= e(t('Signer ce contrat ? Vous ne pourrez plus revenir en arrière.')) ?>" class="card accept sign-box"><?= csrf() ?><input type="hidden" name="hash" value="<?= e($d['contract_hash']) ?>"><input type="hidden" name="drawing" value="" data-drawing>
+<p class="form-error" role="alert" hidden></p>
+<h2><?= t('Votre signature') ?></h2>
+<?= field(t('Écrivez votre nom complet'), 'signed_name', '', ['required' => true, 'hint' => t('Comme dans le contrat : %s.', $d['name']), 'attrs' => ['autocomplete' => 'name', 'spellcheck' => 'false']]) ?>
+<div class="field" data-pad hidden><span class="pad-label" id="pad-l"><?= t('Signez avec le doigt') ?> <span class="optional"><?= t('facultatif') ?></span></span><svg class="pad" viewBox="0 0 600 200" role="img" aria-labelledby="pad-l"><path class="pad-line" d="M30 160h540"/><path class="pad-ink" d=""/></svg><button type="button" class="link" data-clear><?= t('Effacer') ?></button></div>
+<?= checkbox(t('J’ai lu tout le contrat.'), 'read', false, '1', true) . checkbox(t('Je signe ce contrat électroniquement et j’accepte qu’il ait la même valeur qu’une signature sur papier.'), 'agree', false, '1', true) ?>
+<button class="btn primary wide"><?= icon('pen') . t('Signer le contrat') ?></button>
+<p class="hint"><?= t('Nous enregistrons votre nom, la date, l’heure, votre adresse IP et l’empreinte du texte signé. Une copie reste dans votre espace. Selon votre pays, une signature sur papier peut aussi être demandée.') ?></p></form>

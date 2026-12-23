@@ -1,0 +1,2 @@
+-- ANTA immo 2.3 : e-mails aux moments importants, que chacun peut couper dans Mon compte.
+-- colonne: users.mail_alerts TINYINT(1) NOT NULL DEFAULT 1

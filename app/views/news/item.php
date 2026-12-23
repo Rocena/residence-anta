@@ -1,0 +1,1 @@
+<article class="card news"><header><h2><?= e($n['title']) ?></h2><p><?= $n['is_pinned'] ? '<b>' . t('À retenir') . '</b> · ' : '' ?><?= fdate($n['created_at']) ?> · <?= e($n['property'] ?: t('Toutes les résidences')) ?></p></header><?= prose($n['body']) ?><?= $extra ?? '' ?></article>

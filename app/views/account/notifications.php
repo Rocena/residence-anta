@@ -1,0 +1,3 @@
+<?= heading(t('Notifications'), '', $items ? action('/notifications/lues', t('Tout marquer comme lu')) : '') ?>
+<?php if (!$items): echo blank(t('Rien de nouveau'), t('Vous serez prévenu ici dès que quelque chose vous concerne.')); else: ?>
+<ul class="rows"><?php foreach ($items as $n): ?><li><a class="row-link<?= $n['read_at'] ? '' : ' is-new' ?>" href="/notifications/<?= $n['id'] ?>"><span><strong><?= e(t($n['message'], ...(json_decode($n['args'] ?: '[]', true)))) ?></strong><small><?= fdatetime($n['created_at']) ?></small></span><?= icon('right') ?></a></li><?php endforeach ?></ul><?php endif ?>

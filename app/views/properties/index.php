@@ -1,0 +1,5 @@
+<?= heading(t('Biens'), '', Access::can('properties.edit') ? opener('new-property', t('Ajouter un bien'), 'primary', 'plus') : '') ?>
+<?php if (!$props): ?><?= blank(t('Aucun bien pour le moment'), t('Un bien peut être un immeuble, une maison ou un groupe de locaux.'), Access::can('properties.edit') ? opener('new-property', t('Ajouter un bien'), 'primary') : '') ?><?php endif ?>
+<div class="buildings"><?php foreach ($props as $p): $us = $units[$p['id']] ?? []; $free = count(array_filter($us, static fn($u) => !$u['lease_id'])); ?>
+<article class="building"><header><h2><a href="/biens/<?= $p['id'] ?>"><?= e($p['name']) ?></a></h2><p><?= e($p['city'] . ', ' . Countries::name($p['country'])) ?> · <?= e(count($us) === 1 ? t('1 logement') : t('%d logements', count($us))) ?><?= $free ? ' · ' . e($free === 1 ? t('1 libre') : t('%d libres', $free)) : '' ?></p></header><?= $us ? facade($us, $p['name']) : '<p class="muted">' . t('Aucun logement pour le moment.') . '</p>' ?></article><?php endforeach ?></div>
+<?php if (Access::can('properties.edit')) echo dialog_form('new-property', t('Ajouter un bien'), '/biens', partial('properties/form'), t('Ajouter le bien')) ?>

@@ -1,0 +1,25 @@
+<?php
+$cols = ['' => t('Aucune')];
+for ($k = 0; $k < $width; $k++) { $h = trim((string) ($head[0][$k] ?? '')); $cols[(string) $k] = t('Colonne %s', chr(65 + $k % 26)) . ($h !== '' && $m['header'] === '1' ? ' · ' . mb_substr($h, 0, 30) : ''); }
+$names = ['date' => [t('Date'), true], 'label' => [t('Libellé'), false], 'amount' => [t('Montant (+ et −)'), false], 'in' => [t('Ou colonne des entrées'), false], 'out' => [t('Et colonne des sorties'), false], 'party' => [t('Tiers'), false], 'reference' => [t('Référence'), false], 'category' => [t('Catégorie'), false]];
+$ok = $count['ok'] ?? 0;
+?>
+<?= heading($i['name'], t('%d lignes lues', $i['line_count']), badge('import', $i['status']), ['/comptabilite/importer', t('Importer')]) ?>
+<?php if ($i['status'] === 'done'): ?>
+<section class="card"><p class="note is-ok"><?= icon('check') ?><span><?= e(t('%d écritures ajoutées au journal.', $done)) ?></span></p><p class="actions"><a class="btn primary" href="/comptabilite/journal?du=1990-01-01&amp;bien=<?= e((string) ($i['property_id'] ?? 'general')) ?>"><?= t('Voir le journal') ?></a><?= action("/comptabilite/importer/{$i['id']}/annuler", t('Défaire cet import'), 'danger', [], '', t('Les écritures de cet import seront retirées du journal.')) ?></p></section>
+<?php elseif ($i['status'] === 'undone'): ?><section class="card"><p><?= t('Cet import a été annulé : aucune de ses lignes n’est au journal.') ?></p><a class="btn" href="/comptabilite/importer"><?= t('Importer un autre fichier') ?></a></section>
+<?php else: ?>
+<section class="card"><h2><?= t('2. Dire ce que contient chaque colonne') ?></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="<?= t('Début du fichier') ?>"><table class="report raw"><thead><tr><?php for ($k = 0; $k < $width; $k++): ?><th scope="col"><?= chr(65 + $k % 26) ?></th><?php endfor ?></tr></thead><tbody><?php foreach ($head as $r): ?><tr><?php foreach ($r as $v): ?><td><?= e(mb_substr((string) $v, 0, 40)) ?></td><?php endforeach ?></tr><?php endforeach ?></tbody></table></div>
+<form method="post" action="/comptabilite/importer/<?= $i['id'] ?>" data-ajax><?= csrf() ?><div class="fields">
+<?php foreach ($names as $k => [$label, $req]) echo field($label, "col_$k", $m[$k] ?? '', ['type' => 'select', 'options' => $cols, 'required' => $req, 'half' => true]); ?>
+<?= checkbox(t('La première ligne contient les titres des colonnes'), 'header', $m['header'] === '1') . checkbox(t('Les dates sont écrites mois avant jour (12/31/2026)'), 'month_first', $m['month_first'] === '1') . checkbox(t('Inverser les signes (le fichier compte les dépenses en positif)'), 'flip', $m['flip'] === '1') ?></div>
+<button class="btn"><?= t('Mettre à jour l’aperçu') ?></button></form></section>
+<form method="post" action="/comptabilite/importer/<?= $i['id'] ?>/valider" data-ajax data-confirm="<?= e(t('Ajouter ces écritures au journal ?')) ?>" class="card" id="apercu"><?= csrf() ?><h2><?= t('3. Vérifier puis valider') ?></h2>
+<p class="sum-line"><span><b><?= $ok ?></b> <?= t('à importer') ?></span><?php if (!empty($count['duplicate'])): ?><span><b><?= $count['duplicate'] ?></b> <?= t('déjà au journal') ?></span><?php endif ?><?php if (!empty($count['error'])): ?><span><b><?= $count['error'] ?></b> <?= t('illisibles') ?></span><?php endif ?></p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="<?= t('Aperçu') ?>"><table class="report preview"><thead><tr><th scope="col"><?= t('Ligne') ?></th><th scope="col"><?= t('État') ?></th><th scope="col"><?= t('Date') ?></th><th scope="col"><?= t('Libellé') ?></th><th scope="col" class="num"><?= t('Montant') ?></th><th scope="col"><?= t('Catégorie') ?></th></tr></thead><tbody>
+<?php foreach (array_slice($lines, 0, 300, true) as $k => $l): $in = $l['direction'] === 'in'; ?><tr class="is-<?= $l['state'] ?>"><td><?= (int) $l['line'] ?></td><td><?= $l['state'] === 'ok' ? '<span class="badge is-ok">' . t('À importer') . '</span>' : '<span class="badge ' . ($l['state'] === 'duplicate' ? 'is-info' : 'is-bad') . '">' . e($l['error']) . '</span>' ?></td><td><?= $l['on_date'] ? fdate($l['on_date']) : '—' ?></td><td><?= e($l['label']) ?><?php if ($l['party']): ?><small><?= e($l['party']) ?></small><?php endif ?></td><td class="num <?= $in ? 'is-in' : 'is-out' ?>"><?= $l['state'] === 'error' && !$l['amount'] ? '—' : ($in ? '+' : '−') . money($l['amount'], $i['country'], false) ?></td><td><?php if ($l['state'] === 'ok'): ?><label class="sr" for="cat-<?= $k ?>"><?= e(t('Catégorie de la ligne %d', $l['line'])) ?></label><select id="cat-<?= $k ?>" name="category[<?= $k ?>]"><?= options(Ledger::categories($l['direction']), $l['category']) ?></select><?php endif ?></td></tr><?php endforeach ?></tbody></table></div>
+<?php if (count($lines) > 300): ?><p class="hint"><?= e(t('Seules les 300 premières lignes sont affichées ; toutes seront importées.')) ?></p><?php endif ?>
+<div class="actions"><button class="btn primary"<?= $ok ? '' : ' disabled' ?>><?= e(t('Importer %d lignes', $ok)) ?></button></div></form>
+<p><?= action("/comptabilite/importer/{$i['id']}/annuler", t('Abandonner cet import'), 'quiet') ?></p>
+<?php endif ?>

@@ -1,0 +1,12 @@
+<?php $acc = ['' => t('Aucun')]; foreach ($accounts as $a) $acc[Countries::name($a['country'])][$a['id']] = $a['name']; ?>
+<?= heading(t('Comptabilité'), t('Un relevé bancaire, un export Mobile Money ou votre ancien tableau : en trois étapes.')) ?>
+<?= partial('books/tabs', ['current' => 'import']) ?>
+<div class="split"><form method="post" action="/comptabilite/importer" data-ajax enctype="multipart/form-data" class="card"><?= csrf() ?><h2><?= t('1. Envoyer le fichier') ?></h2>
+<div class="fields"><?= field(t('Fichier Excel ou CSV'), 'file', '', ['type' => 'file', 'required' => true, 'hint' => t('.xlsx ou .csv, 5 Mo et 3 000 lignes au maximum.'), 'attrs' => ['accept' => '.xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']])
+. field(t('Pour quel bien ?'), 'property_id', (string) array_key_first($props), ['type' => 'select', 'required' => true, 'options' => $props])
+. (isset($props['general']) ? field(t('Pays, pour un fichier hors bien'), 'country', Countries::codes()[0], ['type' => 'select', 'options' => Countries::names()]) : '')
+. field(t('Sur quel compte ?'), 'account_id', '', ['type' => 'select', 'options' => $acc, 'hint' => t('Pour un relevé : le compte dont il vient.')]) ?></div>
+<button class="btn primary"><?= t('Lire le fichier') ?></button></form>
+<aside class="stack"><section class="card"><h2><?= t('Pas de fichier prêt ?') ?></h2><p><?= t('Partez du modèle : une ligne par mouvement, un montant négatif pour une dépense.') ?></p><a class="btn" href="/comptabilite/modele" download><?= icon('file') . t('Télécharger le modèle') ?></a></section>
+<section class="card"><h2><?= t('Bon à savoir') ?></h2><ul class="plain"><li><?= t('Rien n’est ajouté avant votre validation.') ?></li><li><?= t('Les lignes déjà au journal sont repérées et laissées de côté.') ?></li><li><?= t('Un import se défait en un geste.') ?></li></ul><a class="link" href="/aide/importer"><?= t('Lire le guide complet') ?></a></section></aside></div>
+<?php if ($imports): ?><section class="card"><h2><?= t('Imports récents') ?></h2><ul class="rows flat"><?php foreach ($imports as $i): ?><li><a class="row-link" href="/comptabilite/importer/<?= $i['id'] ?>"><?= icon('file') ?><span><strong><?= e($i['name']) ?></strong><small><?= e($i['property'] ?? t('Hors bien')) ?> · <?= e(t('%d lignes', $i['line_count'])) ?> · <?= fdatetime($i['created_at']) ?> · <?= e($i['author']) ?></small></span><?= badge('import', $i['status']) ?></a></li><?php endforeach ?></ul></section><?php endif ?>

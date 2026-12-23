@@ -1,0 +1,1 @@
+<form method="post" action="/affichage" class="theme-toggle" data-ajax="full"><?= csrf() ?><button class="btn small to-dark" name="theme" value="dark"><?= icon('moon') . t('Mode nuit') ?></button><button class="btn small to-light" name="theme" value="light"><?= icon('sun') . t('Mode jour') ?></button></form>

@@ -1,0 +1,1 @@
+<?= heading(t('Nouvelles')) ?><?php if (!$rows) echo blank(t('Rien de nouveau'), t('Les annonces de votre résidence apparaîtront ici.')) ?><div class="stack narrow"><?php foreach ($rows as $n) echo partial('news/item', ['n' => $n]) ?></div>

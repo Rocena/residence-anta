@@ -1,0 +1,10 @@
+# Filet de sécurité si l'hébergeur ne permet pas de choisir « public » comme racine :
+# tout passe par public/, et aucun autre dossier n'est accessible.
+Options -Indexes
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+<IfModule !mod_rewrite.c>
+  Require all denied
+</IfModule>

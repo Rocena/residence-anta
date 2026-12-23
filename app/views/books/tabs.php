@@ -1,0 +1,1 @@
+<?= tabs(['/comptabilite' => ['home', t('Vue d’ensemble')], '/comptabilite/journal' => ['journal', t('Journal')], '/comptabilite/resultat' => ['result', t('Résultat')], '/comptabilite/comptes' => ['accounts', t('Comptes')], '/comptabilite/releve' => ['owner', t('Relevé')]] + (Access::can('books.edit') ? ['/comptabilite/importer' => ['import', t('Importer')]] : []), $current) ?>

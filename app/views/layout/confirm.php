@@ -1,0 +1,1 @@
+<dialog id="confirm" class="focus-box" aria-labelledby="confirm-t"><h1 id="confirm-t"><?= t('Confirmer') ?></h1><p id="confirm-text"></p><form method="dialog"><footer><button class="btn" value="" autofocus><?= t('Revenir en arrière') ?></button><button class="btn primary" value="ok"><?= t('Oui, continuer') ?></button></footer></form></dialog>
