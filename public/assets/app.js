@@ -26,6 +26,26 @@ const askFirst = (() => {
   const fade = (p) => setTimeout(() => p.classList.add('gone'), p.classList.contains('is-error') ? 12000 : 7000);
   document.querySelectorAll('.toast').forEach(fade);
 
+  // ── Menus et fenêtres : ils naissent du bouton touché et y retournent ──
+  let touched = null;
+  addEventListener('click', (e) => {
+    const b = e.target.closest?.('button, a, summary, [role=button]');
+    if (!b) return;
+    const box = b.getBoundingClientRect();
+    if (box.width) touched = { x: box.left + box.width / 2, y: box.top + box.height / 2, at: Date.now() };
+  }, true);
+  const born = (el, from) => {
+    el.classList.toggle('is-self', !from);
+    el.style.transformOrigin = '';
+    // offsetLeft et offsetTop ignorent l'agrandissement en cours : l'origine tombe juste dès la première image.
+    if (from) el.style.transformOrigin = `${from.x - el.offsetLeft}px ${from.y - el.offsetTop}px`;
+  };
+  document.addEventListener('beforetoggle', (e) => {
+    if (e.newState !== 'open' || !e.target.matches('dialog, .menu')) return;
+    const from = touched && Date.now() - touched.at < 700 ? touched : null;
+    requestAnimationFrame(() => born(e.target, from));
+  }, true);
+
   // ── Dialogues : les navigateurs récents gèrent command/commandfor seuls ──
   const nativeCommands = 'command' in HTMLButtonElement.prototype;
   const open = (d) => { if (d && !d.open) d.showModal(); };
@@ -68,19 +88,85 @@ const askFirst = (() => {
   const renew = (next) => {
     const b = next.querySelector('#main');
     served = b.innerHTML;
+    $('#main').classList.remove('is-slow');
     $('#main').replaceChildren(...[...b.childNodes].map((n) => document.adoptNode(n)));
   };
 
+  // ── Page qui tarde : au bout d'un tiers de seconde, sa forme remplace l'ancienne page ──
+  const rows = (n) => '<div class="sk-card">' + '<div class="sk-row"><i></i><span><i class="sk-line"></i><i class="sk-line short"></i></span></div>'.repeat(n) + '</div>';
+  const shape = (path) => /^\/(aujourdhui|espace)?$/.test(path) ? '<i class="sk-hero"></i>' + rows(4)
+    : path === '/biens' ? '<div class="sk-homes">' + '<i class="sk-home"></i>'.repeat(4) + '</div>'
+    : /^\/biens\/\d+$/.test(path) ? '<i class="sk-home"></i>' + rows(2)
+    : /\/(\d+|nouveau|installer|payer)$/.test(path) ? rows(3) + rows(2) : rows(6);
+  let waiting = null;
+  const slow = (url, name = '') => {
+    waiting?.();
+    const main = document.body.matches('.app') && $('#main'), to = new URL(url, location.href);
+    if (!main || to.origin !== location.origin || (to.pathname === location.pathname && to.search === location.search)) return () => {};
+    const en = document.documentElement.lang === 'en', y = scrollY;
+    let box = null, marked = [];
+    const mark = (links) => {
+      document.querySelectorAll('.side nav a[aria-current], .bar a[aria-current]').forEach((l) => l.removeAttribute('aria-current'));
+      links.forEach((l) => l.setAttribute('aria-current', 'page'));
+    };
+    const timers = [setTimeout(() => {
+      document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+      document.querySelectorAll('[popover]').forEach((p) => { if (p.checkVisibility?.()) p.hidePopover(); });
+      box = document.createElement('div');
+      box.className = 'skeleton';
+      const home = /^\/(aujourdhui|espace)?$/.test(to.pathname);
+      box.innerHTML = (home ? '' : name ? '<h1></h1>' : '<i class="sk-title"></i>') + shape(to.pathname) + '<p class="sk-note" role="status"></p>';
+      if (name && !home) $('h1', box).textContent = name;
+      main.classList.add('is-slow'); main.append(box); scrollTo(0, 0);
+      // La barre montre tout de suite la page demandée.
+      const target = [...document.querySelectorAll('.side nav a, .bar a')].filter((l) => l.pathname === to.pathname);
+      if (target.length) { marked = [...document.querySelectorAll('.side nav a[aria-current], .bar a[aria-current]')]; mark(target); }
+      $('.sk-note', box).innerHTML = '<span class="sr"></span>';
+      $('.sr', box).textContent = en ? 'Loading…' : 'Chargement…';
+    }, 350), setTimeout(() => { if (box) $('.sk-note', box).textContent = en ? 'The network is slow. One moment…' : 'Le réseau est lent. Encore un instant…'; }, 6000)];
+    const stop = () => {
+      timers.forEach(clearTimeout);
+      if (waiting === stop) waiting = null;
+      if (!box) return;
+      const left = box.isConnected; // encore là : la page n'a pas été remplacée, on la rend telle quelle
+      box.remove(); main.classList.remove('is-slow');
+      if (left) { if (marked.length) mark(marked); scrollTo(0, y); }
+    };
+    timers.push(setTimeout(stop, 45000));
+    waiting = stop;
+    return stop;
+  };
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+    // Un fichier se télécharge sans quitter la page ; un lien vers la même page ne charge rien.
+    const to = new URL(a.href);
+    if (/\/(fichiers|export|exporter|modele)(\/|$)|[?&](export|format)=/.test(to.pathname + to.search)) return;
+    slow(a.href, a.closest('.side nav, .bar, .more, .menu') ? a.textContent.trim() : '');
+  });
+  document.addEventListener('submit', (e) => {
+    const f = e.target;
+    if (e.defaultPrevented || f.method !== 'get' || f.target) return;
+    slow(f.action + '?' + new URLSearchParams(new FormData(f)));
+  });
+  // Retour arrière : la page gardée par le navigateur reprend sa place.
+  addEventListener('pageshow', (e) => { if (e.persisted) waiting?.(); });
+
   // ── Formulaires AJAX : envoi sans recharger, puis mise à jour de la page ──
   const refresh = async (url) => {
-    const res = await fetch(url, { headers: { Accept: 'text/html' } });
-    const next = new DOMParser().parseFromString(await res.text(), 'text/html');
+    const arrived = slow(url);
+    let res, next;
+    try {
+      res = await fetch(url, { headers: { Accept: 'text/html' } });
+      next = new DOMParser().parseFromString(await res.text(), 'text/html');
+    } catch (e) { arrived(); throw e; }
     if (!res.ok || !next.querySelector('body.app')) { location.href = url; return; }
     const samePage = new URL(res.url).pathname === location.pathname;
     const y = scrollY;
     const swap = () => {
       place(next);
       renew(next);
+      arrived();
       document.title = next.title;
       const target = new URL(res.url);
       if (!samePage) history.pushState(null, '', target.pathname + target.search);
@@ -600,7 +686,7 @@ const askFirst = (() => {
   if (document.body.dataset.live) {
     let sig = document.body.dataset.live, last = Number(document.body.dataset.last), stale = false, running = false;
     const passive = { ...csrfHeader, 'X-Passive': '1' };
-    const taken = () => document.hidden || !!$('dialog[open], form[data-dirty], form[data-busy], [aria-busy=true], [data-pad], [data-record].is-on, [data-listen][aria-pressed=true]')
+    const taken = () => document.hidden || !!$('.is-slow, dialog[open], form[data-dirty], form[data-busy], [aria-busy=true], [data-pad], [data-record].is-on, [data-listen][aria-pressed=true]')
       || [...document.querySelectorAll('[popover]')].some((p) => p.checkVisibility?.()) || !!document.activeElement?.matches('input, textarea, select')
       || [...document.querySelectorAll('audio')].some((a) => !a.paused) || String(getSelection()) !== '';
     const update = async () => {
