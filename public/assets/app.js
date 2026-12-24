@@ -11,6 +11,17 @@ const askFirst = (() => {
   // Une transition interrompue (onglet en arrière-plan, navigation rapide) n'est pas une erreur.
   for (const ev of ['pageswap', 'pagereveal']) addEventListener(ev, (e) => { e.viewTransition?.ready.catch(() => {}); e.viewTransition?.finished.catch(() => {}); });
 
+  // ── Menu de gauche : il reste où on l'a laissé d'une page à l'autre ──
+  // Placé avant le premier affichage, pour que rien ne bouge à l'écran.
+  const side = $('.side');
+  if (side) {
+    side.scrollTop = Number(sessionStorage.getItem('side')) || 0;
+    const here = $('nav a[aria-current]', side)?.getBoundingClientRect();
+    // Arrivée par un autre chemin (recherche, notification) : la page ouverte doit se voir dans le menu.
+    if (here?.height && (here.top < 0 || here.bottom > side.clientHeight)) side.scrollTop += here.top - (side.clientHeight - here.height) / 2;
+    side.addEventListener('scroll', () => sessionStorage.setItem('side', side.scrollTop), { passive: true });
+  }
+
   // ── Messages ─────────────────────────────────────────────────────────
   const toast = (text, type = 'ok', url = '') => {
     if (!text) return;
