@@ -205,4 +205,11 @@ ok($t1->post("/support/$tk", ['body' => 'Merci', 'is_internal' => '1'])->done() 
 ok(!str_contains($g->get('/support?vue=tous')->body, 'TICKET-ESSAI'), 'liste de tous les tickets réservée à l’administration');
 ok(str_contains($admin->get('/support?vue=tous')->body, 'TICKET-ESSAI'), 'l’administration voit tous les tickets');
 ok($t1->get('/aide')->code === 200 && !str_contains($t1->body, 'Importer un fichier Excel'), 'aide adaptée au rôle');
+foreach (['admin' => $admin, 'locataire' => $t1, 'intendant' => $team['I']] as $k => $v) ok($v->get('/aide/guide.pdf')->code === 200 && str_starts_with($v->body, '%PDF-') && str_ends_with(trim($v->body), '%%EOF'), "guide PDF : $k");
+$marks = static fn(Visiteur $v): string => implode("\n", array_map(static fn($h) => iconv('UTF-16BE', 'UTF-8', substr(hex2bin($h), 2)), preg_match_all('/Title<([0-9A-F]+)>/', $v->get('/aide/guide.pdf')->body, $m) ? $m[1] : []));
+$whole = $marks($admin);
+foreach ((require __DIR__ . '/../app/help/fr.php')['articles'] as $a) ok(str_contains($whole, $a['title']), 'guide PDF complet : ' . $a['title']);
+ok(str_contains($marks($t1), 'Déclarer un paiement de loyer') && !str_contains($marks($t1), 'Importer un fichier') && !str_contains($marks($t1), 'Qui fait quoi'), 'guide PDF du locataire : rien de l’équipe');
+ok(!str_contains($marks($team['I']), 'comptabilité de vos biens'), 'guide PDF de l’intendant : sans la comptabilité');
+ok((new Visiteur())->get('/aide/guide.pdf')->code !== 200, 'guide PDF : connexion demandée');
 ok(str_contains((new Visiteur())->get('/aide/mot-de-passe-oublie')->body, 'Mot de passe oublié') && (new Visiteur())->get('/aide/importer')->code === 404, 'articles publics lisibles sans compte, les autres non');

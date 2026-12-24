@@ -216,7 +216,7 @@ const askFirst = (() => {
       const res = await fetch(form.action, { method: 'POST', body, headers: csrfHeader });
       const data = await res.json();
       if (data.error) { showError(form, data.error); return; }
-      // Connexion, déconnexion et changement de langue : vraie navigation, avec la transition de la plaque.
+      // Connexion, déconnexion et changement de langue : vraie navigation, avec sa transition.
       if (form.matches('[data-door], [data-ajax=full]') || data.full) {
         if (data.message) sessionStorage.setItem('toast', JSON.stringify([data.message, data.type]));
         location.href = data.redirect;
@@ -354,6 +354,18 @@ const askFirst = (() => {
   const voice = window.speechSynthesis;
   const en = document.documentElement.lang === 'en';
   let reading = null;
+  voice?.getVoices(); // certains navigateurs ne préparent la liste qu'au premier appel
+  // La voix la plus naturelle parmi celles de l'appareil. Les voix en ligne enverraient noms et montants ailleurs : on ne les choisit pas.
+  const bestVoice = () => {
+    const lang = en ? 'en' : 'fr', home = en ? 'en-gb' : 'fr-fr';
+    const score = (v) => {
+      const id = `${v.name} ${v.voiceURI}`.toLowerCase();
+      return (/premium/.test(id) ? 60 : 0) + (/enhanced|améliorée|amelioree|natural|neural|siri/.test(id) ? 40 : 0)
+        - (/eloquence|espeak|\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|jacques)\b/.test(id) ? 80 : 0)
+        + (v.lang.toLowerCase().replace('_', '-') === home ? 10 : 0) + (v.default ? 2 : 0);
+    };
+    return voice.getVoices().filter((v) => v.localService && v.lang.toLowerCase().startsWith(lang)).sort((a, b) => score(b) - score(a))[0];
+  };
   const hush = () => {
     if (!reading) return;
     const { button, block } = reading;
@@ -373,11 +385,12 @@ const askFirst = (() => {
       const block = el.closest('h1, h2, h3, p, li, dt, dd, th, td, label, legend, summary, button, a, div, section') || el;
       found.set(block, [...(found.get(block) || []), text]);
     }
-    return [...found].map(([el, parts]) => [el, parts.join(' ').replace(/(\d)[\u00a0\u202f](?=\d{3})/g, '$1').replace(/FCFA/g, en ? 'C F A francs' : 'francs CFA').replace(/GHS/g, 'cedis').replace(/\s*·\s*/g, ', ')]);
+    return [...found].map(([el, parts]) => [el, parts.join(' ').replace(/(\d)[\u00a0\u202f](?=\d{3})/g, '$1').replace(/FCFA/g, en ? 'C F A francs' : 'francs CFA').replace(/GHS/g, 'cedis').replace(/\bANTA\b/g, 'Anta').replace(/\s*·\s*/g, ', ')
+      .replace(/([^.!?…:,;])$/, '$1.')]); // un point final : la voix redescend, comme quelqu'un qui finit sa phrase
   };
   const read = (button) => {
     const list = blocks(button.closest('dialog') || $('main') || document.body);
-    const me = reading = { button, block: null };
+    const me = reading = { button, block: null }, chosen = bestVoice();
     button.setAttribute('aria-pressed', 'true');
     $('span', button).textContent = button.dataset.on;
     const next = () => {
@@ -387,12 +400,11 @@ const askFirst = (() => {
       if (!item) { hush(); return; }
       me.block = item[0];
       const u = me.words = new SpeechSynthesisUtterance(item[1]); // gardé en mémoire : sinon Chrome peut oublier la suite
-      u.lang = en ? 'en-GB' : 'fr-FR';
-      u.rate = .92;
-      const v = voice.getVoices().find((x) => x.lang.toLowerCase().startsWith(en ? 'en' : 'fr') && x.localService);
-      if (v) u.voice = v;
+      u.lang = chosen?.lang || (en ? 'en-GB' : 'fr-FR');
+      u.rate = .96;
+      if (chosen) u.voice = chosen;
       u.onstart = () => { if (reading === me) { me.block.classList.add('speaking'); me.block.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); } };
-      u.onend = next;
+      u.onend = () => setTimeout(next, item[0].matches('h1, h2, h3, legend') ? 420 : 180); // le temps de souffler
       u.onerror = (e) => { if (reading === me) { hush(); if (!/interrupted|canceled/.test(e.error)) toast(en ? 'This device has no reading voice for this language.' : 'Cet appareil n’a pas de voix pour lire le français.', 'error'); } };
       voice.speak(u);
     };

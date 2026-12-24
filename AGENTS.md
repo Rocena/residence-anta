@@ -7,6 +7,7 @@ Application PHP 8.1+ sans dépendance, MySQL/MariaDB, JavaScript natif. Pas de C
 - `public/` est la seule racine web. `app/routes.php` liste chaque route avec sa permission : toute nouvelle route doit en avoir une.
 - `app/Access.php` : droits par rôle et biens visibles. Toute requête sur un bien, un bail ou un fichier passe par `Access::scope`, `Access::property` ou `Rent::lease`.
 - `app/Rent.php` : échéances, répartition des paiements, quittances. Une quittance est une copie figée.
+- Guide PDF (`/aide/guide.pdf`) : fabriqué à la demande par `app/Manual.php` et `app/Pdf.php` depuis `app/help/`. À chaque nouveauté : une entrée dans `updates.php`, et le chapitre ou l'article concerné mis à jour en français et en anglais.
 - `app/ui.php` : composants (`field`, `dialog_form`, `badge`, `plate`, `facade`…). `app/views/` : pages.
 
 ## À respecter

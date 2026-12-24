@@ -2,6 +2,17 @@
 // Nouveautés, la plus récente en premier. Ajoutez une entrée à chaque mise à jour : chacun la verra une fois.
 // roles : staff, tenant ou un rôle précis.
 return [
+    ['version' => '2.6', 'date' => '2026-12-24', 'items' => [
+        ['roles' => ['staff', 'tenant'], 'link' => '/aide', 'icon' => 'document', 'art' => 'folder',
+            'fr' => ['Le guide complet en PDF', 'Dans Aide et support, touchez « Télécharger le guide ». Il est adapté à votre rôle et toujours à jour.'],
+            'en' => ['The complete guide as a PDF', 'In Help and support, tap “Download the guide”. It matches your role and is always up to date.']],
+        ['roles' => ['staff', 'tenant'], 'link' => '/aide/ecouter', 'icon' => 'sound', 'art' => 'listen',
+            'fr' => ['Une voix plus naturelle', 'Le bouton Écouter choisit la meilleure voix de votre appareil et respire entre les phrases.'],
+            'en' => ['A more natural voice', 'The Listen button picks the best voice on your device and pauses between sentences.']],
+        ['roles' => ['staff', 'tenant'], 'link' => '/notifications', 'icon' => 'clock', 'art' => 'offline',
+            'fr' => ['Réseau lent : la page prend forme', 'Les menus s’ouvrent depuis le bouton touché, et la forme de la page s’affiche pendant qu’elle charge.'],
+            'en' => ['Slow network: the page takes shape', 'Menus open from the button you tap, and the shape of the page shows while it loads.']],
+    ]],
     ['version' => '2.5', 'date' => '2026-12-23', 'items' => [
         ['roles' => ['staff', 'tenant'], 'link' => '/aide/telephone', 'icon' => 'phone', 'art' => 'install',
             'fr' => ['Une vraie application sur votre téléphone', 'Touchez votre initiale en haut, puis « Installer sur cet appareil ». L’icône ANTA se place avec vos applications.'],

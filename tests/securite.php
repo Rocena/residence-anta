@@ -327,6 +327,10 @@ same([150000, -125050, 125050, -500, 1234567, null], [Ledger::number('150 000', 
 same(['2026-02-03', '2026-03-02', null], [Ledger::date('03/02/2026'), Ledger::date('03/02/2026', true), Ledger::date('31/02/2026')], 'dates jour/mois et mois/jour, date impossible refusée');
 same(array_keys(require __DIR__ . '/../app/help/fr.php'), array_keys(require __DIR__ . '/../app/help/en.php'), 'aide : mêmes parties en français et en anglais');
 same(array_keys((require __DIR__ . '/../app/help/fr.php')['articles']), array_keys((require __DIR__ . '/../app/help/en.php')['articles']), 'aide : mêmes articles dans les deux langues');
+[$mf, $me] = [require __DIR__ . '/../app/help/manual-fr.php', require __DIR__ . '/../app/help/manual-en.php'];
+$shape = static fn(array $m): array => array_map(static fn($c) => [array_diff_key($c, ['title' => 1, 'body' => 1]), preg_match_all('/^(##|-) /m', $c['body'])], $m['chapters']);
+same($shape($mf), $shape($me), 'guide PDF : mêmes chapitres dans les deux langues');
+same(array_values($mf['access']), array_values($me['access']), 'guide PDF : mêmes droits dans les deux langues');
 $v = new Visiteur();
 for ($i = 0; $i < 61; $i++) $v->get('/entree/' . str_repeat('c', 64));
 same(429, $v->code, 'liens d’entrée : essais limités');

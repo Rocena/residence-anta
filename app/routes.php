@@ -18,6 +18,7 @@ return [
     // Aide : les articles de connexion se lisent sans compte
     ['GET',  '/aide', 'HelpController::index', 'public'],
     ['GET',  '/aide/chercher', 'HelpController::search', 'public'],
+    ['GET',  '/aide/guide.pdf', 'HelpController::manual', 'auth'],
     ['GET',  '/aide/{slug}', 'HelpController::article', 'public'],
 
     ['GET',  '/connexion', 'SessionController::form', 'public'],

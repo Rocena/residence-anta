@@ -18,6 +18,17 @@ final class HelpController
         $related = array_slice(array_filter(Guide::articles(), static fn($x, $k) => $x['topic'] === $a['topic'] && $k !== $slug, ARRAY_FILTER_USE_BOTH), 0, 4, true);
         page('help/article', $a['title'], ['a' => $a, 'slug' => $slug, 'related' => $related], self::layout());
     }
+    /** Le guide complet en PDF, toujours à jour : il est fabriqué au moment du téléchargement. */
+    public static function manual(): void
+    {
+        if (Auth::tooMany('manual:' . Auth::id(), 30, 5)) abort(429);
+        Auth::hit('manual:' . Auth::id());
+        $pdf = Manual::pdf();
+        header('Content-Type: application/pdf');
+        header('Content-Length: ' . strlen($pdf));
+        header('Content-Disposition: attachment; filename="ANTA-immo-guide-' . Guide::version() . '.pdf"');
+        echo $pdf;
+    }
     /** Suggestions pendant la saisie d'un ticket. */
     public static function search(): void
     {

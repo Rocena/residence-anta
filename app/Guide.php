@@ -9,17 +9,18 @@ final class Guide
         static $cache = [];
         return $cache[locale()] ??= require ROOT . '/app/help/' . locale() . '.php';
     }
-    private static function allowed(array $roles): bool
+    public static function allowed(array $roles): bool
     {
         if (in_array('public', $roles, true)) return true;
         $u = Auth::user();
         if (!$u) return false;
         return in_array($u['role'], $roles, true) || in_array(Auth::isTenant() ? 'tenant' : 'staff', $roles, true);
     }
-    /** Articles que la personne connectée (ou anonyme) peut lire. */
-    public static function articles(): array
+    /** Articles que la personne connectée (ou anonyme) peut lire. $whole : l'administrateur reçoit aussi ceux des locataires. */
+    public static function articles(bool $whole = false): array
     {
-        return array_filter(self::content()['articles'], static fn($a) => self::allowed($a['roles']));
+        $whole = $whole && Access::can('admin');
+        return array_filter(self::content()['articles'], static fn($a) => $whole || self::allowed($a['roles']));
     }
     public static function search(string $q): array
     {
